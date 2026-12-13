@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -43,9 +43,21 @@ function Core({ accent }) {
 }
 
 export default function Scene3D({ accent }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(true);
+
+  // Stop rendering once the hero scrolls away, so the GPU is idle for the rest of the page.
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting));
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <Canvas camera={{ position: [0, 0, 6], fov: 45 }} dpr={[1, 1.5]} gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }} frameloop="always" aria-hidden>
-      <Core accent={accent} />
-    </Canvas>
+    <div ref={ref} className="h-full w-full" aria-hidden>
+      <Canvas camera={{ position: [0, 0, 6], fov: 45 }} dpr={[1, 1.5]} gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }} frameloop={visible ? 'always' : 'never'}>
+        <Core accent={accent} />
+      </Canvas>
+    </div>
   );
 }

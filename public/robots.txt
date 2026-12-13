@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://personal-portfolio-z6g3.vercel.app/sitemap.xml

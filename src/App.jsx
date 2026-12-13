@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { Analytics } from '@vercel/analytics/react';
 import { AppProvider, useApp } from '@/lib/app';
 import { ThemeProvider, useTheme } from '@/lib/theme';
@@ -14,8 +15,7 @@ import SectionWatermark from '@/components/ui/SectionWatermark';
 import Hero from '@/components/sections/Hero';
 import About from '@/components/sections/About';
 import Footer from '@/components/sections/Footer';
-import Preloader from './components/Preloader';
-import CustomCursor from './components/ui/CustomCursor';
+import CustomCursor from '@/components/ui/CustomCursor';
 
 // Below-the-fold and optional widgets are split out of the critical bundle.
 const Timeline = lazy(() => import('@/components/sections/Timeline'));
@@ -62,7 +62,6 @@ function Shell() {
   return (
     <>
       <a href="#about" className="sr-only z-[200] rounded bg-accent px-4 py-2 text-[rgb(7_8_12)] focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
-      {/* <Preloader /> */}
       <CustomCursor />
       <ScrollProgress />
       <SectionWatermark />
@@ -70,6 +69,7 @@ function Shell() {
       <main id="main">
         <Hero />
         <About />
+        <ErrorBoundary>
         <Suspense fallback={<SectionFallback />}>
           <Timeline />
           <Skills />
@@ -80,6 +80,7 @@ function Shell() {
           <Contact />
           <Terminal />
         </Suspense>
+        </ErrorBoundary>
       </main>
       <Footer />
       <ErrorBoundary>
@@ -94,11 +95,13 @@ function Shell() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AppProvider>
-        <Shell />
-        <Analytics />
-      </AppProvider>
-    </ThemeProvider>
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <AppProvider>
+          <Shell />
+          <Analytics />
+        </AppProvider>
+      </ThemeProvider>
+    </MotionConfig>
   );
 }

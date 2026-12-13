@@ -86,7 +86,7 @@ export default function Contact() {
         <Reveal>
           <SpotlightCard className="flex h-full flex-col justify-between gap-8 p-6 md:p-8">
             <div>
-              <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-accent"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> {profile.available ? 'Available for work' : 'Fully booked'}</p>
+              <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-accent"><span className={`h-2 w-2 rounded-full ${profile.available ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`} /> {profile.available ? 'Available for work' : 'Fully booked'}</p>
               <h3 className="mt-4 text-2xl font-semibold">Have a backend problem to solve?</h3>
               <p className="mt-3 text-sm text-muted">Scalable APIs, microservices, integrations. I usually reply within 24 hours.</p>
             </div>

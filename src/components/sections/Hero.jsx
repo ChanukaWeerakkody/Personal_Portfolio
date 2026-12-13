@@ -61,8 +61,8 @@ export default function Hero() {
           <Sparkles size={16} /> <Typewriter words={profile.roles} />
         </motion.p>
 
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-5 max-w-2xl text-lg text-muted">
-          Hi, I'm <span className="text-foreground font-medium">{profile.name}</span>. {profile.tagline}
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
+          Hi, I'm <span className="font-medium text-foreground">{profile.name}</span>, {profile.bio}
         </motion.p>
 
         {/* Core engineering pillars quick bar */}

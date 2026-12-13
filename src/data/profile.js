@@ -21,6 +21,8 @@ export const profile = {
     'REST API & Microservices Engineer',
     'Real-Time & AI Systems Developer',
   ],
+  // Short personal intro, shown in the hero (the first thing recruiters read).
+  bio: 'a Software Engineer at Aventure IT in Colombo. I design and ship backend platforms for enterprise SaaS and mobile products, and I\'m completing a BSc (Hons) in Computing at Wrexham University.',
   available: true,
 };
 

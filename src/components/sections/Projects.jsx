@@ -448,10 +448,11 @@ function Modal({ project: p, total, onClose, onNav, onTag }) {
                     ))}
                   </div>
                 </div>
-                <p className={cn('min-h-[5.5rem] text-sm leading-relaxed', isDark ? 'text-slate-200' : 'text-foreground/85')} aria-live="polite">
+                <p className={cn('min-h-[5.5rem] text-sm leading-relaxed', isDark ? 'text-slate-200' : 'text-foreground/85')} aria-hidden>
                   {typed}
                   {typing && <span aria-hidden className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 animate-pulse bg-accent" />}
                 </p>
+                <p className="sr-only">{summary}</p>
               </div>
 
               {/* AI Architecture & Deep-Dive Explainer */}
@@ -475,6 +476,7 @@ function Modal({ project: p, total, onClose, onNav, onTag }) {
                             key={tab.id}
                             type="button"
                             onClick={() => setActiveExplainer(tab.id)}
+                            aria-pressed={active}
                             className={cn(
                               'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-mono transition',
                               active

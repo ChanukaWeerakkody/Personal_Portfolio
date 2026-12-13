@@ -92,7 +92,7 @@ export default function GithubStats() {
             </ul>
           </SpotlightCard>
 
-          <div className="grid gap-5 lg:col-span-3 lg:grid-cols-2">
+          <div className="grid gap-5 lg:col-span-3">
             {/* <SpotlightCard className="p-6">
               <div className="flex items-start justify-between gap-4">
                 <div>

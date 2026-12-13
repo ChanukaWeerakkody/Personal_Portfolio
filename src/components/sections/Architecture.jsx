@@ -194,6 +194,7 @@ export default function Architecture() {
                 key={b.id}
                 type="button"
                 onClick={() => setActiveBlueprint(b.id)}
+                aria-pressed={activeBlueprint === b.id}
                 className={cn(
                   'rounded-xl px-3.5 py-1.5 font-mono text-xs font-medium transition',
                   activeBlueprint === b.id

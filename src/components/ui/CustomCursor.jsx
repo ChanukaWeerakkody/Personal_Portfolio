@@ -1,10 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useSpring } from 'framer-motion';
 
+// Only fine pointers get the custom cursor; touch devices keep the native behaviour.
 export default function CustomCursor() {
+  const [fine] = useState(() => typeof window !== 'undefined' && matchMedia('(pointer: fine)').matches);
+  return fine ? <Cursor /> : null;
+}
+
+const INTERACTIVE = 'a, button, input, textarea, select, label, [role="button"], .cursor-pointer';
+
+function Cursor() {
   const [isHovering, setIsHovering] = useState(false);
   const [isMouseDown, setIsMouseDown] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const visibleRef = useRef(false);
 
   // Smooth & zero-lag cursor physics using Motion Values
   const springConfig = { damping: 25, stiffness: 400, mass: 0.1 };
@@ -15,26 +24,17 @@ export default function CustomCursor() {
     const handleMouseMove = (e) => {
       cursorX.set(e.clientX);
       cursorY.set(e.clientY);
-      if (!isVisible) setIsVisible(true);
+      if (!visibleRef.current) { visibleRef.current = true; setIsVisible(true); }
     };
 
     const handleMouseOver = (e) => {
-      const target = e.target;
-      const isInteractive =
-        target.tagName?.toLowerCase() === 'button' ||
-        target.tagName?.toLowerCase() === 'a' ||
-        target.tagName?.toLowerCase() === 'input' ||
-        target.closest('button') ||
-        target.closest('a') ||
-        target.classList?.contains('cursor-pointer') ||
-        window.getComputedStyle(target).cursor === 'pointer';
-
-      setIsHovering(!!isInteractive);
+      // Selector match only: getComputedStyle on every mouseover forces style recalculation.
+      setIsHovering(!!e.target.closest?.(INTERACTIVE));
     };
 
     const handleMouseDown = () => setIsMouseDown(true);
     const handleMouseUp = () => setIsMouseDown(false);
-    const handleMouseLeave = () => setIsVisible(false);
+    const handleMouseLeave = () => { visibleRef.current = false; setIsVisible(false); };
 
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseover', handleMouseOver);
@@ -52,11 +52,7 @@ export default function CustomCursor() {
       document.body.removeEventListener('mouseleave', handleMouseLeave);
       document.body.style.cursor = 'auto';
     };
-  }, [cursorX, cursorY, isVisible]);
-
-  if (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) {
-    return null;
-  }
+  }, [cursorX, cursorY]);
 
   return (
     <>

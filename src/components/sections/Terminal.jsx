@@ -258,7 +258,7 @@ const COMMANDS = [
   {
     name: 'settings', group: 'Site', usage: 'settings', desc: 'Open the settings panel',
     run: () => {
-      const btn = document.querySelector('[aria-label*="ettings" i]');
+      const btn = document.querySelector('[data-accent-trigger]');
       if (btn) btn.click();
       else emit('site:open-settings');
       return info('opening settings…');
@@ -329,7 +329,7 @@ const COMMANDS = [
         '─'.repeat(40),
         p.description,
         `Stack: ${p.tags.join(', ')}`,
-        p.metrics ? `Metrics: ${p.metrics}` : null,
+        p.metrics?.length ? `Metrics: ${p.metrics.map(([k, v]) => `${k}: ${v}`).join(' · ')}` : null,
         p.challenge ? `Challenge: ${p.challenge}` : null,
         p.solution ? `Solution: ${p.solution}` : null,
         p.github ? `Repo: ${p.github}` : null,
@@ -643,7 +643,7 @@ const SAMPLE_CATEGORIES = [
     samples: [
       { cmd: 'whoami', desc: 'Bio & summary' },
       { cmd: 'skills Backend', desc: 'Filter backend skills' },
-      { cmd: 'skills Cloud', desc: 'Filter cloud skills' },
+      { cmd: 'skills DevOps', desc: 'Filter DevOps skills' },
       { cmd: 'projects 1', desc: 'Inspect project #1' },
       { cmd: 'find kafka', desc: 'Search for "kafka"' },
       { cmd: 'find microservices', desc: 'Search microservices' },
@@ -926,6 +926,8 @@ export default function Terminal() {
 
     // Ctrl+C: cancel running command or clear current input
     if (e.ctrlKey && e.key.toLowerCase() === 'c') {
+      // Let the browser copy a real text selection.
+      if (!busy && e.currentTarget.selectionStart !== e.currentTarget.selectionEnd) return;
       e.preventDefault();
       if (busy) {
         abortRef.current?.abort();
@@ -1078,6 +1080,7 @@ export default function Terminal() {
                       key={cat.id}
                       type="button"
                       onClick={() => setActiveCategory(cat.id)}
+                      aria-pressed={activeCategory === cat.id}
                       className={cn(
                         'shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium transition',
                         activeCategory === cat.id

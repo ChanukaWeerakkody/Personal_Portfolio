@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Command, Menu, Moon, Sun, X, Mic, Settings } from 'lucide-react';
+import { Menu, Moon, Sun, X, Mic, Settings } from 'lucide-react';
 import { navItems } from '@/data/profile';
 import { useActiveSection } from '@/hooks/useActiveSection';
 import { useTheme } from '@/lib/theme';
-import { useApp } from '@/lib/app';
 import { cn, scrollToId } from '@/lib/utils';
 import AccentPicker from '@/components/ui/AccentPicker';
 import Logo from '@/components/ui/Logo';
@@ -14,15 +13,22 @@ const ids = navItems.map((n) => n.id);
 export default function Navbar({ onVoice, voiceListening }) {
   const active = useActiveSection(ids);
   const { theme, toggle } = useTheme();
-  const { setPaletteOpen } = useApp();
   const [open, setOpen] = useState(false);
   const [showAccentPicker, setShowAccentPicker] = useState(false);
 
+  const pickerRef = useRef(null);
+
   const go = (id) => { setOpen(false); scrollToId(id); };
 
-  const handleOpenPalette = () => {
-    setPaletteOpen(true);
-  };
+  // Close the accent popover / mobile menu on outside click or Escape.
+  useEffect(() => {
+    if (!showAccentPicker && !open) return;
+    const onDown = (e) => { if (pickerRef.current && !pickerRef.current.contains(e.target)) setShowAccentPicker(false); };
+    const onKey = (e) => { if (e.key === 'Escape') { setShowAccentPicker(false); setOpen(false); } };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [showAccentPicker, open]);
 
   return (
     <header className="fixed inset-x-0 top-3 z-50 flex justify-center px-3">
@@ -68,16 +74,13 @@ export default function Navbar({ onVoice, voiceListening }) {
             </button>
           )}
 
-          {/* <button onClick={handleOpenPalette} aria-label="Open command palette (Ctrl K)"
-            className="hidden h-9 items-center gap-1.5 rounded-full px-3 text-xs text-muted transition-colors hover:bg-accent/10 hover:text-foreground sm:flex">
-            <Command size={14} /> K
-          </button> */}
-
-          {/* Settings icon හරහා Accent Picker එක toggle කිරීම */}
-          <div className="relative hidden sm:block">
-            <button 
-              onClick={() => setShowAccentPicker((prev) => !prev)} 
-              aria-label="Color Theme Settings"
+          <div ref={pickerRef} className="relative hidden sm:block">
+            <button
+              onClick={() => setShowAccentPicker((prev) => !prev)}
+              aria-label="Accent colour settings"
+              data-accent-trigger
+              aria-expanded={showAccentPicker}
+              aria-haspopup="true"
               className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-accent/10"
             >
               <Settings size={16} />

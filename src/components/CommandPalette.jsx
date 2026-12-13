@@ -167,7 +167,7 @@ export default function CommandPalette({ isOpen: propIsOpen, onClose: propOnClos
       }
 
       if (e.key === 'Escape') {
-        setOpen(false);
+        setOpen((current) => (current ? false : current));
       }
     };
 
@@ -362,6 +362,7 @@ export default function CommandPalette({ isOpen: propIsOpen, onClose: propOnClos
                 ref={inputRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
+                aria-label="Search commands"
                 onKeyDown={onKeyDown}
                 role="combobox"
                 aria-expanded="true"
