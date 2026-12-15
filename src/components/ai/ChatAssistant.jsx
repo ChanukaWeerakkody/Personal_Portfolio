@@ -255,7 +255,7 @@ export default function ChatAssistant({ isOpen: propIsOpen, onClose: propOnClose
       <motion.button
         onClick={() => setOpen(!open)} whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.94 }}
         aria-label={open ? 'Close AI assistant' : 'Open AI assistant'} aria-expanded={open}
-        className="glass fixed bottom-5 right-5 z-[60] grid h-14 w-14 place-items-center rounded-full text-accent shadow-xl shadow-accent/20 hover:shadow-accent/40"
+        className="intro-chrome glass fixed bottom-5 right-5 z-[60] grid h-14 w-14 place-items-center rounded-full text-accent shadow-xl shadow-accent/20 hover:shadow-accent/40"
       >
         {open ? <X size={22} /> : <Sparkles size={22} />}
         {!open && <span className="absolute right-1 top-1 h-3 w-3 rounded-full border-2 border-background bg-emerald-400" />}

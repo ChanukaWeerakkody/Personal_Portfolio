@@ -272,7 +272,7 @@ export default function Timeline() {
           <motion.div
             aria-hidden
             style={{ y: blobY }}
-            className="pointer-events-none absolute -right-20 top-10 -z-10 h-72 w-72 rounded-full bg-accent/10 blur-3xl"
+            className="pointer-events-none absolute right-0 top-10 md:-right-20 -z-10 h-72 w-72 rounded-full bg-accent/10 blur-3xl"
           />
         )}
 

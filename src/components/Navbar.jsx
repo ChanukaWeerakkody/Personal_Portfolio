@@ -31,7 +31,7 @@ export default function Navbar({ onVoice, voiceListening }) {
   }, [showAccentPicker, open]);
 
   return (
-    <header className="fixed inset-x-0 top-3 z-50 flex justify-center px-3">
+    <header className="intro-chrome fixed inset-x-0 top-3 z-50 flex justify-center px-3">
       <nav aria-label="Primary" className="glass flex w-full max-w-4xl items-center justify-between rounded-full py-2 pl-5 pr-2 shadow-lg shadow-black/10">
         <button
           onClick={() => go('home')}

@@ -83,7 +83,7 @@ export default function Contact() {
     <section id="contact" className="section">
       <SectionHeading eyebrow="08 — Contact" title="Let's build something dependable." />
       <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-        <Reveal>
+        <Reveal className="min-w-0">
           <SpotlightCard className="flex h-full flex-col justify-between gap-8 p-6 md:p-8">
             <div>
               <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-accent"><span className={`h-2 w-2 rounded-full ${profile.available ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`} /> {profile.available ? 'Available for work' : 'Fully booked'}</p>
@@ -100,7 +100,7 @@ export default function Contact() {
           </SpotlightCard>
         </Reveal>
 
-        <Reveal delay={0.1}>
+        <Reveal delay={0.1} className="min-w-0">
           <form onSubmit={submit} noValidate className="glass rounded-2xl p-6 md:p-8" aria-label="Contact form">
             <div className="grid gap-x-5 sm:grid-cols-2">
               <Field id="name" label="Name" error={errors.name} touched={touched.name} valid={!errors.name}>
