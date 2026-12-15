@@ -2,8 +2,6 @@ import { forwardRef, useEffect, useRef, useState } from 'react';
 import {
   AnimatePresence,
   motion,
-  useMotionTemplate,
-  useMotionValue,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -45,26 +43,17 @@ const pop = {
 
 const TimelineItem = forwardRef(function TimelineItem({ item: t, open, onToggle, reduce }, ref) {
   const [lit, setLit] = useState(false); // true while the card crosses the viewport centre
-  const mx = useMotionValue(-999);
-  const my = useMotionValue(-999);
-  const spotlight = useMotionTemplate`radial-gradient(420px circle at ${mx}px ${my}px, rgb(var(--accent) / 0.16), transparent 65%)`;
 
   const Icon = t.type === 'work' ? Briefcase : GraduationCap;
   const expandable = Boolean(t.detail || t.tags?.length);
   const current = Boolean(t.status) || /present/i.test(t.period);
 
-  const handleMove = (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    mx.set(e.clientX - r.left);
-    my.set(e.clientY - r.top);
-  };
-
   return (
     <motion.li
       ref={ref}
       layout="position"
-      initial={reduce ? false : { opacity: 0, x: -24, filter: 'blur(6px)' }}
-      whileInView={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
+      initial={reduce ? false : { opacity: 0, x: -24 }}
+      whileInView={{ opacity: 1, x: 0 }}
       exit={reduce ? undefined : { opacity: 0, x: 16, transition: { duration: 0.2 } }}
       viewport={{ once: true, margin: '-40px' }}
       transition={{ duration: 0.6, ease: EASE }}
@@ -83,13 +72,7 @@ const TimelineItem = forwardRef(function TimelineItem({ item: t, open, onToggle,
           )}
         >
           {lit && !reduce && (
-            <motion.span
-              aria-hidden
-              className="absolute inset-0 rounded-full border border-accent"
-              initial={{ scale: 1, opacity: 0.6 }}
-              animate={{ scale: 1.9, opacity: 0 }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }}
-            />
+            <span aria-hidden className="absolute inset-0 animate-ping rounded-full border border-accent opacity-60" />
           )}
           <Icon
             className={cn(
@@ -110,23 +93,13 @@ const TimelineItem = forwardRef(function TimelineItem({ item: t, open, onToggle,
       >
         <button
           onClick={() => expandable && onToggle()}
-          onMouseMove={reduce ? undefined : handleMove}
           aria-expanded={expandable ? open : undefined}
           disabled={!expandable}
           className={cn(
-            'group glass glass-hover relative w-full overflow-hidden rounded-2xl p-5 text-left transition-shadow duration-500 disabled:cursor-default',
+            'group glass glass-hover spot w-full rounded-2xl p-5 text-left md:p-6 transition-shadow duration-500 disabled:cursor-default',
             open && 'shadow-[0_0_44px_-14px_rgb(var(--accent)/0.55)]',
           )}
         >
-          {/* Cursor-following spotlight */}
-          {!reduce && (
-            <motion.span
-              aria-hidden
-              style={{ background: spotlight }}
-              className="pointer-events-none absolute inset-0 rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-            />
-          )}
-
           <div className="relative flex items-start justify-between gap-4">
             <div>
               <p className="flex items-center gap-2 font-mono text-xs text-accent">
@@ -221,8 +194,7 @@ export default function Timeline() {
   const ref = useRef(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 70%', 'end 60%'] });
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 30 });
-  const headTop = useTransform(progress, (v) => `${v * 100}%`);
-  const blobY = useTransform(scrollYProgress, [0, 1], [-60, 80]);
+  const headY = useTransform(progress, (v) => `${v * 100}%`);
 
   const items = timeline.filter((t) => filter === 'all' || t.type === filter);
   const count = (id) => (id === 'all' ? timeline.length : timeline.filter((t) => t.type === id).length);
@@ -234,7 +206,7 @@ export default function Timeline() {
       </SectionHeading>
 
       {/* ── Filter pills ── */}
-      <div role="tablist" aria-label="Filter timeline" className="mb-10 inline-flex max-w-full overflow-x-auto rounded-full glass p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="tablist" aria-label="Filter timeline" className="mb-8 inline-flex max-w-full overflow-x-auto rounded-full glass p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {FILTERS.map(([id, label]) => (
           <button
             key={id}
@@ -242,7 +214,7 @@ export default function Timeline() {
             aria-selected={filter === id}
             onClick={() => setFilter(id)}
             className={cn(
-              'relative flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm transition-colors',
+              'relative isolate flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm transition-colors',
               filter === id ? 'text-[rgb(7_8_12)]' : 'text-muted hover:text-foreground',
             )}
           >
@@ -267,15 +239,6 @@ export default function Timeline() {
       </div>
 
       <div ref={ref} className="relative pl-8 md:pl-12">
-        {/* Ambient glow that drifts with scroll */}
-        {!reduce && (
-          <motion.div
-            aria-hidden
-            style={{ y: blobY }}
-            className="pointer-events-none absolute right-0 top-10 md:-right-20 -z-10 h-72 w-72 rounded-full bg-accent/10 blur-3xl"
-          />
-        )}
-
         {/* ── Spine: track, glowing progress and travelling head ── */}
         <div aria-hidden className="absolute bottom-2 left-[11px] top-2 w-px md:left-[19px]">
           <div className="absolute inset-0 bg-line/10" />
@@ -283,13 +246,13 @@ export default function Timeline() {
             style={{ scaleY: progress }}
             className="absolute inset-0 origin-top bg-gradient-to-b from-accent/30 via-accent to-accent shadow-[0_0_12px_rgb(var(--accent)/0.8)]"
           />
-          <motion.span
-            style={{ top: headTop }}
-            className="absolute left-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_14px_3px_rgb(var(--accent)/0.7)]"
-          />
+          {/* Full-height carrier: moving it by 100% of itself keeps the head on the compositor. */}
+          <motion.div style={{ y: headY }} className="absolute inset-0">
+            <span className="absolute left-1/2 top-0 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_14px_3px_rgb(var(--accent)/0.7)]" />
+          </motion.div>
         </div>
 
-        <ol className="space-y-5">
+        <ol className="space-y-(--card-gap)">
           <AnimatePresence mode="popLayout" initial={false}>
             {items.map((t) => {
               const id = idOf(t);

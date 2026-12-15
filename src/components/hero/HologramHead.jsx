@@ -4,11 +4,12 @@ import { cn, prefersReducedMotion } from '@/lib/utils';
 import { createHologramRenderer } from './hologramRenderer';
 
 /**
- * The hero centrepiece: drifting stars that condense into a holographic AI head floating over a
- * projector ring. It turns towards the cursor and breaks apart on scroll. The artwork is only an
- * alpha mask, so every colour comes from the theme's CSS variables.
+ * The hero centrepiece: drifting stars that condense into a dark, studio-lit AI head whose neck
+ * fades into a stack of projector rings. Its eyes stay open and blink now and then. It glows
+ * brighter while hovered (tap or scroll on touch), turns towards the cursor and breaks apart on
+ * scroll. The artwork is only an alpha mask, so every colour comes from the theme.
  */
-export default function HologramHead({ stars, gather }) {
+export default function HologramHead({ stars, gather, onTilt, onWake }) {
   const canvas = useRef(null);
   const box = useRef(null);
   const renderer = useRef(null);
@@ -18,7 +19,7 @@ export default function HologramHead({ stars, gather }) {
     const image = new Image();
     image.src = faceUrl;
     const r = createHologramRenderer(canvas.current, {
-      box: box.current, image, still: prefersReducedMotion(), onLost: () => setFallback(true),
+      box: box.current, image, still: prefersReducedMotion(), onTilt, onWake, onLost: () => setFallback(true),
     });
     renderer.current = r;
     if (!r) { setFallback(true); return undefined; }
@@ -26,7 +27,7 @@ export default function HologramHead({ stars, gather }) {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); r.destroy(); renderer.current = null; };
-  }, []);
+  }, [onTilt, onWake]);
 
   useEffect(() => { renderer.current?.set({ stars, gather }); }, [stars, gather]);
 

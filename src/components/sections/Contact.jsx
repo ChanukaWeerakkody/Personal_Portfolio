@@ -82,7 +82,7 @@ export default function Contact() {
   return (
     <section id="contact" className="section">
       <SectionHeading eyebrow="08 — Contact" title="Let's build something dependable." />
-      <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
+      <div className="grid gap-(--card-gap) lg:grid-cols-[0.8fr_1.2fr]">
         <Reveal className="min-w-0">
           <SpotlightCard className="flex h-full flex-col justify-between gap-8 p-6 md:p-8">
             <div>
@@ -101,7 +101,7 @@ export default function Contact() {
         </Reveal>
 
         <Reveal delay={0.1} className="min-w-0">
-          <form onSubmit={submit} noValidate className="glass rounded-2xl p-6 md:p-8" aria-label="Contact form">
+          <form onSubmit={submit} noValidate className="glass spot rounded-2xl p-6 md:p-8" aria-label="Contact form">
             <div className="grid gap-x-5 sm:grid-cols-2">
               <Field id="name" label="Name" error={errors.name} touched={touched.name} valid={!errors.name}>
                 <input {...props('name')} type="text" autoComplete="name" placeholder="Jane Doe" />

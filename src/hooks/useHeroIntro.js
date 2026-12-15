@@ -2,15 +2,13 @@ import { useLayoutEffect, useState } from 'react';
 import { prefersReducedMotion } from '@/lib/utils';
 
 export const NAME = 'CHANUKA';
-export const WORD = 'PORTFOLIO';
 
 // Seconds. Beats were read frame by frame from the reference video.
-const END = 4;
-const SWAP_AT = 2.35;
-const SWAP_STEP = 0.1;
-const STARS_AT = 3.75;
-const GATHER_AT = 4.35;
-const CHROME_AT = 4.6;
+const END = 3.6;
+const RECEDE_AT = 2.5;
+const STARS_AT = 2.85;
+const GATHER_AT = 3.1;
+const CHROME_AT = 3.65;
 
 const OUT = 'cubic-bezier(.2,.8,.2,1)';
 const IN = 'cubic-bezier(.6,0,.9,.5)';
@@ -34,14 +32,15 @@ const glow = (x, opacity, scale = 1) => ({ opacity, transform: `translate(calc(-
 function buildTimeline(root) {
   const q = (name) => root.querySelector(`[data-intro-el="${name}"]`);
   const word = q('word');
-  const stage = root.getBoundingClientRect();
   const box = word.getBoundingClientRect();
-  const lift = stage.top + stage.height / 2 - (box.top + box.height / 2);
-  const centred = { transform: `translateY(${lift}px)` };
+  const stage = root.getBoundingClientRect();
+  const front = { transform: `translateY(${stage.top + stage.height / 2 - box.top - box.height / 2}px) scale(1)`, opacity: 1 };
+  const behind = { transform: 'translateY(0px) scale(1)', opacity: getComputedStyle(word).opacity };
 
   const animations = [
-    // The word is written mid-screen, then sinks to make room for the hologram.
-    track(word, [[0, centred], [3.2, centred, IN_OUT], [3.8, { transform: 'translateY(0px)' }]]),
+    // The name is written mid-screen, then recedes to become the backdrop the hologram forms in front of.
+    track(word, [[0, front], [RECEDE_AT, front, IN_OUT], [RECEDE_AT + 0.8, behind]]),
+    track(q('word2'), [[RECEDE_AT + 0.35, { opacity: 0, transform: 'translateY(-.25em)' }, OUT], [END, { opacity: getComputedStyle(q('word2')).opacity, transform: 'none' }]]),
 
     // A dot drops, bounces twice and settles.
     track(q('dot'), [
@@ -66,8 +65,8 @@ function buildTimeline(root) {
       [1.7, glow(0.6, 0.8)], [1.95, glow(0.9, 0)], [END, glow(0, 0)],
     ]),
 
-    track(q('role'), [[3.3, { opacity: 0, transform: 'translateY(10px)' }, OUT], [3.75, { opacity: 1, transform: 'none' }]]),
-    track(q('actions'), [[3.45, { opacity: 0, transform: 'translateY(10px)' }, OUT], [3.9, { opacity: 1, transform: 'none' }]]),
+    track(q('role'), [[2.95, { opacity: 0, transform: 'translateY(10px)' }, OUT], [3.4, { opacity: 1, transform: 'none' }]]),
+    track(q('actions'), [[3.1, { opacity: 0, transform: 'translateY(10px)' }, OUT], [3.55, { opacity: 1, transform: 'none' }]]),
   ];
 
   // Letters emerge from the tip of the bar, nearest first, tumbling upright as they land.
@@ -99,11 +98,11 @@ function buildTimeline(root) {
  * key press jumps straight to the finished layout. Deep links and reduced motion skip it entirely.
  */
 export function useHeroIntro(rootRef) {
-  const [state, setState] = useState({ swaps: 0, stars: false, gather: false, done: false });
+  const [state, setState] = useState({ stars: false, gather: false, done: false });
 
   useLayoutEffect(() => {
     const html = document.documentElement;
-    const finished = { swaps: WORD.length, stars: true, gather: true, done: true };
+    const finished = { stars: true, gather: true, done: true };
     const deepLink = window.location.hash && window.location.hash !== '#home';
     if (prefersReducedMotion() || deepLink || window.scrollY > 8) { setState(finished); return undefined; }
 
@@ -132,15 +131,13 @@ export function useHeroIntro(rootRef) {
       if (over) return;
       animations.forEach((a) => a.play());
       const at = (s, fn) => timers.push(setTimeout(fn, s * 1000));
-      // Seven letters flip one by one; the trailing "IO" arrives together.
-      for (let i = 1; i <= NAME.length; i++) at(SWAP_AT + (i - 1) * SWAP_STEP, () => patch({ swaps: i === NAME.length ? WORD.length : i }));
       at(STARS_AT, () => patch({ stars: true }));
       at(GATHER_AT, () => patch({ gather: true }));
       at(CHROME_AT, finish);
     };
     // Give the heavy wordmark font a moment to arrive, but never hold the intro for it.
     const cap = new Promise((r) => { timers.push(setTimeout(r, 500)); });
-    Promise.race([document.fonts?.load(`800 1em Inter`, WORD) ?? cap, cap]).catch(() => {}).then(start);
+    Promise.race([document.fonts?.load(`800 1em Inter`, NAME) ?? cap, cap]).catch(() => {}).then(start);
 
     return () => {
       over = true;

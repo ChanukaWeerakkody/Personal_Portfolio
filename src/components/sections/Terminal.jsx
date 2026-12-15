@@ -994,7 +994,7 @@ export default function Terminal() {
   const height = size === 'min' ? 0 : size === 'max' ? 620 : 420;
 
   return (
-    <section id="terminal" className="section !pt-0">
+    <section id="terminal" className="section">
       <SectionHeading eyebrow="09 — Terminal" title="Prefer the command line?">
         A real shell for this site. Change the theme, jump between sections, query my GitHub, or pipe output — type <code className="font-mono text-accent">help</code> or <code className="font-mono text-accent">samples</code>.
       </SectionHeading>
@@ -1006,7 +1006,7 @@ export default function Terminal() {
           : 'bg-gradient-to-br from-accent/30 via-line/15 to-transparent',
       )}>
         <div className={cn(
-          "overflow-hidden rounded-[15px] font-mono text-sm backdrop-blur-xl transition-colors duration-300",
+          "overflow-hidden rounded-[15px] font-mono text-sm transition-colors duration-300",
           isDark
             ? "bg-[#07080c]/95 text-slate-200"
             : "bg-white/95 text-slate-800 shadow-xl border border-line/10"
@@ -1129,7 +1129,7 @@ export default function Terminal() {
               {/* Output + prompt */}
               <div
                 ref={bodyRef}
-                className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4"
+                data-lenis-prevent className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
                 onClick={() => { if (!window.getSelection()?.toString()) inputRef.current?.focus({ preventScroll: true }); }}
               >
                 <div role="log" aria-live="polite" className="space-y-1">

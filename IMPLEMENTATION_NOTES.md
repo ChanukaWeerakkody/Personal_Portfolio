@@ -1,5 +1,7 @@
 # Portfolio v2 – Update Notes
 
+> Historical notes from the v2 release. README.md describes the current implementation.
+
 ## Implemented
 - Stable navbar scroll-spy using IntersectionObserver + requestAnimationFrame scroll-position fallback.
 - Persistent accent colour switcher with Indigo, Emerald, Violet, Rose and Amber presets.

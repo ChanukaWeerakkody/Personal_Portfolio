@@ -2,10 +2,7 @@ import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'r
 import {
   AnimatePresence,
   motion,
-  useMotionTemplate,
-  useMotionValue,
   useReducedMotion,
-  useSpring,
 } from 'framer-motion';
 import {
   ArrowUpRight,
@@ -39,6 +36,9 @@ const hue = (s) => [...String(s)].reduce((n, c) => n + c.charCodeAt(0), 0) % 360
 const liveOf = (p) => p.live ?? p.demo ?? p.liveUrl ?? p.url ?? p.link ?? null;
 const mesh = (h) =>
   `radial-gradient(60% 70% at 100% 0%, hsl(${h} 80% 55% / .32), transparent 60%), radial-gradient(55% 60% at 0% 100%, hsl(${(h + 70) % 360} 80% 50% / .18), transparent 60%)`;
+
+const CARD_MESH =
+  'radial-gradient(60% 70% at 100% 0%, rgb(var(--accent) / .2), transparent 62%), radial-gradient(55% 60% at 0% 100%, color-mix(in srgb, var(--iris-cool) 12%, transparent), transparent 62%)';
 
 /* Brand colours (space-separated RGB) — unknown tags fall back to the site accent. */
 const BRAND = {
@@ -84,19 +84,21 @@ const OTHER_ITEMS = [...TAGS.values()]
   .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 const MAX_COUNT = Math.max(1, ...FEATURED_ITEMS.map((t) => t.count));
 
-/* Bento recipe: one hero (2 rows) + two stacked, then three across. Repeats. */
+/* Bento recipe: one hero (2 rows) + two stacked, three across, then a 7/5 pair. Repeats. */
 const SPANS = [
   { size: 'lg', cls: 'sm:col-span-2 lg:col-span-7 lg:row-span-2' },
   { size: 'md', cls: 'lg:col-span-5' },
   { size: 'md', cls: 'lg:col-span-5' },
   { size: 'sm', cls: 'lg:col-span-4' },
   { size: 'sm', cls: 'lg:col-span-4' },
-  { size: 'sm', cls: 'sm:col-span-2 lg:col-span-4' },
+  { size: 'sm', cls: 'lg:col-span-4' },
+  { size: 'md', cls: 'lg:col-span-7' },
+  { size: 'md', cls: 'sm:col-span-2 lg:col-span-5' },
 ];
 const SIZE = {
-  lg: { title: 'text-2xl md:text-3xl', desc: 'line-clamp-4 text-[15px]', pad: 'p-6 md:p-8', badges: 6, metrics: true, mark: 'text-[9rem]' },
-  md: { title: 'text-xl', desc: 'line-clamp-3 text-sm', pad: 'p-5 md:p-6', badges: 4, metrics: false, mark: 'text-[6rem]' },
-  sm: { title: 'text-lg', desc: 'line-clamp-2 text-sm', pad: 'p-5', badges: 3, metrics: false, mark: 'text-[5rem]' },
+  lg: { title: 'text-2xl md:text-3xl', desc: 'line-clamp-4 text-[15px]', pad: 'p-6 md:p-8', badges: 6, metrics: true },
+  md: { title: 'text-xl', desc: 'line-clamp-3 text-sm', pad: 'p-5 md:p-6', badges: 4, metrics: false },
+  sm: { title: 'text-lg', desc: 'line-clamp-2 text-sm', pad: 'p-5', badges: 3, metrics: false },
 };
 
 /* ═══════════════════════════ Interactive tech badge ═══════════════════════════ */
@@ -160,107 +162,81 @@ function StackTile({ item, active, onToggle }) {
         {item.count} project{item.count === 1 ? '' : 's'}
       </span>
       <span className="mt-3 block h-1 overflow-hidden rounded-full bg-line/10">
-        <motion.span
-          initial={{ width: 0 }}
-          whileInView={{ width: `${(item.count / MAX_COUNT) * 100}%` }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.9, ease: EASE }}
-          className="block h-full rounded-full bg-[rgb(var(--c))]"
-        />
+        <span style={{ transform: `scaleX(${item.count / MAX_COUNT})` }} className="block h-full origin-left rounded-full bg-[rgb(var(--c))]" />
       </span>
     </motion.button>
+  );
+}
+
+/* Data path through the system, shown on the large card */
+function Flow({ steps }) {
+  return (
+    <ol aria-label="Data flow" className="mt-8 grid gap-2 sm:grid-cols-5 sm:gap-0">
+      {steps.map(([name, role], i) => (
+        <li key={name} className="relative flex items-center gap-3 sm:flex-col sm:gap-2.5 sm:text-center">
+          {i > 0 && <span aria-hidden className="absolute right-1/2 top-4 hidden h-px w-full bg-gradient-to-r from-accent/60 to-accent/20 sm:block" />}
+          <span aria-hidden className="relative z-[1] grid h-8 w-8 shrink-0 place-items-center rounded-full border border-accent/50 bg-[rgb(var(--surface))] font-mono text-[11px] text-accent">{i + 1}</span>
+          <span className="min-w-0 sm:px-1">
+            <span className="block text-xs font-medium">{name}</span>
+            <span className="block font-mono text-[10px] text-[rgb(var(--surface-muted))]">{role}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 /* ═══════════════════════════ Bento card ═══════════════════════════ */
 const BentoCard = forwardRef(function BentoCard({ project: p, size, span, index, activeTag, onOpen, onTag, reduce }, ref) {
   const s = SIZE[size];
-  const h = hue(p.id);
   const live = liveOf(p);
   const tags = p.tags || [];
-  const mx = useMotionValue(-999);
-  const my = useMotionValue(-999);
-  const rx = useSpring(0, { stiffness: 200, damping: 20 });
-  const ry = useSpring(0, { stiffness: 200, damping: 20 });
-  const glow = useMotionTemplate`radial-gradient(280px circle at ${mx}px ${my}px, rgb(var(--accent) / 0.75), transparent 65%)`;
-  const spot = useMotionTemplate`radial-gradient(420px circle at ${mx}px ${my}px, rgb(var(--accent) / 0.13), transparent 60%)`;
-
-  const onMove = (e) => {
-    if (reduce || e.pointerType === 'touch') return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
-    mx.set(x);
-    my.set(y);
-    ry.set((x / r.width - 0.5) * 6);
-    rx.set(-(y / r.height - 0.5) * 6);
-  };
-  const onLeave = () => {
-    rx.set(0);
-    ry.set(0);
-  };
-
   return (
     <motion.li
       ref={ref}
       layout="position"
-      initial={reduce ? false : { opacity: 0, y: 28, scale: 0.97 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      initial={reduce ? false : { opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
       exit={reduce ? undefined : { opacity: 0, scale: 0.96, transition: { duration: 0.2 } }}
       viewport={{ once: true, margin: '-60px' }}
-      transition={{ duration: 0.55, ease: EASE, delay: Math.min(index, 6) * 0.06 }}
+      transition={{ duration: 0.55, ease: EASE, delay: (index % 3) * 0.06 }}
       className={cn('min-h-[15rem]', span)}
     >
-      <div className="group h-full [perspective:1000px]" onPointerMove={onMove} onPointerLeave={onLeave}>
-        <motion.div style={{ rotateX: rx, rotateY: ry }} className="relative h-full rounded-3xl bg-[rgb(var(--surface-fill)/var(--surface-fill-a))] p-px">
-          {/* cursor-following border glow */}
-          <motion.span
-            aria-hidden
-            style={{ background: glow }}
-            className="pointer-events-none absolute inset-0 rounded-3xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-          />
-
-          <article className="relative flex h-full flex-col overflow-hidden rounded-[23px] bg-[rgb(var(--surface))] text-[rgb(var(--surface-text))]">
+          <article className="group glass glass-hover spot flex h-full flex-col rounded-3xl bg-[rgb(var(--surface))] text-[rgb(var(--surface-text))]">
             {/* layered cinematic backdrop */}
-            <div aria-hidden className="absolute inset-0 origin-top-right transition-transform duration-700 ease-out group-hover:scale-110" style={{ background: mesh(h) }} />
+            <div aria-hidden className="absolute inset-0 origin-top-right transition-transform duration-700 ease-out group-hover:scale-110" style={{ background: CARD_MESH }} />
             <div aria-hidden className="absolute inset-0 [background-image:radial-gradient(rgb(var(--surface-border)/.14)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:linear-gradient(160deg,#000,transparent_65%)]" />
-            <motion.span
-              aria-hidden
-              style={{ background: spot }}
-              className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-            />
-            <span aria-hidden className={cn('pointer-events-none absolute -bottom-6 -right-2 select-none font-display font-bold leading-none text-[rgb(var(--surface-border)/.045)] transition-transform duration-700 group-hover:-translate-x-2', s.mark)}>
-              {p.title.split(/[\s–-]/)[0]}
-            </span>
 
             {/* stretched click target (keeps nested links/badges valid HTML) */}
             <button
               type="button"
               onClick={onOpen}
               aria-label={`Open ${p.title}`}
-              className="absolute inset-0 z-0 rounded-[23px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+              className="absolute inset-0 z-0 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
             />
 
             <div className={cn('pointer-events-none relative z-10 flex h-full flex-col', s.pad)}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-[rgb(var(--surface-dim))]">
-                  <span className="rounded-full border border-[rgb(var(--surface-border)/0.1)] bg-[rgb(var(--surface-fill)/var(--surface-fill-a))] px-2.5 py-1 backdrop-blur">{p.category}</span>
+                  <span className="rounded-full border border-[rgb(var(--surface-border)/0.1)] bg-[rgb(var(--surface-fill)/var(--surface-fill-a))] px-2.5 py-1">{p.category}</span>
                   <span>{p.year}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   {p.featured && <Star size={15} aria-label="Featured" className="fill-accent text-accent" />}
-                  <span className="grid h-8 w-8 place-items-center rounded-full border border-[rgb(var(--surface-border)/0.1)] bg-[rgb(var(--surface-fill)/var(--surface-fill-a))] text-[rgb(var(--surface-muted))] backdrop-blur transition-all duration-300 group-hover:border-accent group-hover:bg-accent group-hover:text-[rgb(var(--bg))]">
+                  <span className="grid h-8 w-8 place-items-center rounded-full border border-[rgb(var(--surface-border)/0.1)] bg-[rgb(var(--surface-fill)/var(--surface-fill-a))] text-[rgb(var(--surface-muted))] transition-all duration-300 group-hover:border-accent group-hover:bg-accent group-hover:text-[rgb(var(--bg))]">
                     <ArrowUpRight size={15} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   </span>
                 </div>
               </div>
 
-              <div className="mt-auto pt-10">
+              {size === 'lg' && p.flow && <Flow steps={p.flow} />}
+
+              <div className="mt-auto pt-8">
                 <h3 className={cn('font-semibold leading-tight tracking-tight', s.title)}>{p.title}</h3>
                 <p className={cn('mt-2 text-[rgb(var(--surface-muted)/.85)]', s.desc)}>{p.description}</p>
 
                 {s.metrics && p.metrics?.length > 0 && (
-                  <dl className="mt-5 grid grid-cols-1 gap-2 rounded-2xl border border-[rgb(var(--surface-border)/0.1)] bg-[rgb(var(--surface-fill)/var(--surface-fill-a))] backdrop-blur sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[rgb(var(--surface-border)/0.1)]">
+                  <dl className="mt-5 grid grid-cols-1 gap-2 rounded-2xl border border-[rgb(var(--surface-border)/0.1)] bg-[rgb(var(--surface-fill)/var(--surface-fill-a))] sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[rgb(var(--surface-border)/0.1)]">
                     {p.metrics.slice(0, 3).map(([k, v]) => (
                       <div key={k} className="px-4 py-3">
                         <dt className="text-[11px] text-[rgb(var(--surface-dim))]">{k}</dt>
@@ -307,8 +283,6 @@ const BentoCard = forwardRef(function BentoCard({ project: p, size, span, index,
               </div>
             </div>
           </article>
-        </motion.div>
-      </div>
     </motion.li>
   );
 });
@@ -371,7 +345,7 @@ function Modal({ project: p, total, onClose, onNav, onTag }) {
   }, [summary]);
 
   const navBtn = cn(
-    'grid h-9 w-9 place-items-center rounded-full border backdrop-blur transition hover:border-accent/60 hover:text-accent',
+    'grid h-9 w-9 place-items-center rounded-full border transition hover:border-accent/60 hover:text-accent',
     isDark
       ? 'border-white/10 bg-black/30 text-slate-200'
       : 'border-foreground/10 bg-background/60 text-muted',
@@ -379,7 +353,7 @@ function Modal({ project: p, total, onClose, onNav, onTag }) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[70] grid place-items-center bg-black/80 p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -389,6 +363,7 @@ function Modal({ project: p, total, onClose, onNav, onTag }) {
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        data-lenis-prevent
         aria-labelledby="proj-title"
         onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, y: 32, scale: 0.96 }}
@@ -407,7 +382,7 @@ function Modal({ project: p, total, onClose, onNav, onTag }) {
           <div aria-hidden className={cn('absolute inset-0 [background-size:16px_16px] [mask-image:linear-gradient(160deg,#000,transparent_75%)]', isDark ? '[background-image:radial-gradient(rgb(255_255_255/.16)_1px,transparent_1px)]' : '[background-image:radial-gradient(rgb(0_0_0/.08)_1px,transparent_1px)]')} />
           <div aria-hidden className={cn('absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t to-transparent', isDark ? 'from-[rgb(10_11_16)]' : 'from-background')} />
           <div className="absolute inset-x-3 top-3 flex items-center justify-between sm:inset-x-5 sm:top-5">
-            <span className={cn('rounded-full border px-3 py-1 font-mono text-[11px] uppercase tracking-widest backdrop-blur', isDark ? 'border-white/10 bg-black/30 text-slate-300' : 'border-foreground/10 bg-background/60 text-muted')}>
+            <span className={cn('rounded-full border px-3 py-1 font-mono text-[11px] uppercase tracking-widest', isDark ? 'border-white/10 bg-black/30 text-slate-300' : 'border-foreground/10 bg-background/60 text-muted')}>
               {p.category} · {p.year}
             </span>
             <div className="flex items-center gap-2">
@@ -567,7 +542,7 @@ function Modal({ project: p, total, onClose, onNav, onTag }) {
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 {p.github && (
                   <a href={p.github} target="_blank" rel="noreferrer noopener" className="btn btn-primary">
-                    <Github size={15} /> {p.githubRepoHint ? `Find ${p.githubRepoHint}` : 'View on GitHub'} <ArrowUpRight size={15} />
+                    <Github size={15} /> View on GitHub <ArrowUpRight size={15} />
                   </a>
                 )}
                 {live && (
@@ -646,7 +621,7 @@ export default function Projects() {
       </SectionHeading>
 
       {/* ── Stack explorer ── */}
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-(--card-gap) md:grid-cols-4">
         {FEATURED_ITEMS.map((item) => (
           <StackTile key={item.key} item={item} active={tag === item.key} onToggle={() => toggleTag(item.key)} />
         ))}
@@ -728,7 +703,7 @@ export default function Projects() {
       </p>
 
       {/* ── Bento grid ── */}
-      <ul className="grid grid-flow-dense gap-4 sm:grid-cols-2 lg:auto-rows-[minmax(15rem,auto)] lg:grid-cols-12">
+      <ul className="grid grid-flow-dense gap-(--card-gap) sm:grid-cols-2 lg:auto-rows-[minmax(15rem,auto)] lg:grid-cols-12">
         <AnimatePresence mode="popLayout" initial={false}>
           {shown.map((p, i) => {
             const slot = layout ? layout[i] : SPANS[i % SPANS.length];

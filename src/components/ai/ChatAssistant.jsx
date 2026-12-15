@@ -265,10 +265,10 @@ export default function ChatAssistant({ isOpen: propIsOpen, onClose: propOnClose
         {open && (
           <motion.section
             ref={dialogRef}
-            role="dialog" aria-label="AI assistant"
+            data-lenis-prevent role="dialog" aria-label="AI assistant"
             initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }} style={{ transformOrigin: 'bottom right' }}
-            className="glass fixed bottom-24 right-3 z-[60] flex h-[min(560px,calc(100svh-8rem))] w-[calc(100vw-1.5rem)] max-w-[400px] flex-col overflow-hidden rounded-3xl bg-background/85 shadow-2xl sm:right-5"
+            className="glass fixed bottom-24 right-3 z-[60] flex h-[min(560px,calc(100svh-8rem))] w-[calc(100vw-1.5rem)] max-w-[400px] flex-col overflow-hidden rounded-3xl bg-background shadow-2xl sm:right-5"
           >
             <header className="flex items-center justify-between border-b border-line/10 px-4 py-3">
               <div className="flex items-center gap-2.5">

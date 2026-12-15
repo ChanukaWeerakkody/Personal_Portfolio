@@ -8,10 +8,8 @@ import { cn, scrollToId } from '@/lib/utils';
 import AccentPicker from '@/components/ui/AccentPicker';
 import Logo from '@/components/ui/Logo';
 
-const ids = navItems.map((n) => n.id);
-
 export default function Navbar({ onVoice, voiceListening }) {
-  const active = useActiveSection(ids);
+  const active = useActiveSection();
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false);
   const [showAccentPicker, setShowAccentPicker] = useState(false);
@@ -32,21 +30,13 @@ export default function Navbar({ onVoice, voiceListening }) {
 
   return (
     <header className="intro-chrome fixed inset-x-0 top-3 z-50 flex justify-center px-3">
-      <nav aria-label="Primary" className="glass flex w-full max-w-4xl items-center justify-between rounded-full py-2 pl-5 pr-2 shadow-lg shadow-black/10">
+      <nav aria-label="Primary" className="glass glass-blur flex w-full max-w-4xl items-center justify-between rounded-full py-2 pl-5 pr-2 shadow-lg shadow-black/10">
         <button
           onClick={() => go('home')}
           className="group flex items-center rounded-full p-1 transition-transform hover:scale-105"
           aria-label="Back to top"
         >
-          <motion.div
-            key={active === 'home' ? 'home-logo' : `nav-logo-${active}`}
-            initial={{ opacity: 0.75, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="flex items-center"
-          >
-            <Logo size={32} triggerKey={active} />
-          </motion.div>
+          <Logo size={32} />
         </button>
 
         <ul className="hidden items-center gap-0.5 lg:flex">

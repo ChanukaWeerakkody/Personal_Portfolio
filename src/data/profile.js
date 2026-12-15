@@ -26,13 +26,6 @@ export const profile = {
   available: true,
 };
 
-export const stats = [
-  { value: 2, suffix: '+', label: 'Years experience' },
-  { value: 7, suffix: '', label: 'Key projects' },
-  { value: 15, suffix: '+', label: 'Technologies' },
-  { value: 7, suffix: '', label: 'Articles written' },
-];
-
 // Interactive timeline (work + education, newest first)
 export const timeline = [
   { type: 'education', title: 'BSc (Hons) in Computing', org: 'Wrexham University – UK', period: '2026 – 2027', status: 'In progress', detail: 'Top-up degree building on the GDSE diploma.' },
@@ -139,8 +132,8 @@ export const projects = [
     solution: 'Engineered a resilient event pipeline using KafkaJS streaming live BTC tickers to an Aiven Cloud Kafka cluster. A Node.js consumer group deserializes records and fans them out through Socket.io rooms to high-frequency frontend charts.',
     metrics: [['Broker', 'Apache Kafka'], ['Transport', 'WebSockets'], ['Security', 'SSL/TLS']],
     tags: ['Apache Kafka', 'Node.js', 'WebSockets', 'Docker', 'Tailwind CSS'],
+    flow: [['KafkaJS', 'producer'], ['Aiven Kafka', 'topic'], ['Node.js', 'consumers'], ['Socket.io', 'rooms'], ['Chart.js', 'dashboard']],
     github: 'https://github.com/ChanukaWeerakkody/kafka-crypto-project',
-    githubRepoHint: 'kafka-crypto-project',
     architecture: {
       overview: 'Event-driven streaming architecture decoupling ingestion from client delivery. A KafkaJS producer ingests raw trade feeds, publishes to an encrypted Kafka topic on Aiven Cloud, and a stateless Node.js consumer group fans out real-time ticks to connected WebSocket clients.',
       databaseDesign: 'In-memory sliding window cache buffering rolling 1-minute, 5-minute, and 1-hour OHLCV candles, avoiding disk I/O bottlenecks during peak trade surges.',
@@ -175,8 +168,7 @@ export const projects = [
       'REST API',
       'RBAC'
     ],
-    github: 'https://github.com/ChanukaWeerakkody/Boat_Fishing_System',
-    githubRepoHint: 'Boat Fishing System',
+    github: null, // no public repository (the previous link returned 404)
     architecture: {
       overview: 'Modular NestJS architecture structured into domain modules (Auth, Vessels, Trips, Inspections) adhering to Dependency Injection, Clean Layering, and custom Guard pipelines.',
       databaseDesign: 'Normalized MySQL relational schema with foreign key constraints, composite indexing on vessel registration and timestamp columns for fast inspection queries.',
@@ -200,8 +192,7 @@ export const projects = [
     solution: 'Spring Security with JWT validation and optimised relational schemas for the ordering flow.',
     metrics: [['Security', 'Spring Security'], ['Database', 'MySQL'], ['Auth', 'JWT']],
     tags: ['Spring Boot', 'Spring Security', 'React', 'MySQL'],
-    github: 'https://github.com/ChanukaWeerakkody?tab=repositories&q=SC%20Graphic',
-    githubRepoHint: 'SC Graphic',
+    github: null, // add the repo URL once its committed .env file has been removed
     architecture: {
       overview: 'Layered Spring Boot MVC backend utilizing Controller-Service-Repository architecture with Spring Data JPA and Hibernate ORM.',
       databaseDesign: 'Relational MySQL schema with separate tables for product variants, custom printing specifications, orders, and customer profiles with foreign key integrity.',
@@ -224,8 +215,7 @@ export const projects = [
     solution: 'Custom RBAC security filters and transactional boundaries on Spring Boot + MySQL.',
     metrics: [['Access', 'Strict RBAC'], ['Orders', 'ACID'], ['Schema', 'Relational']],
     tags: ['Spring Boot', 'Spring Security', 'React', 'MySQL'],
-    github: 'https://github.com/ChanukaWeerakkody?tab=repositories&q=I%20Mobile%20Crazy',
-    githubRepoHint: 'I Mobile Crazy',
+    github: 'https://github.com/ChanukaWeerakkody/I_Mobile',
     architecture: {
       overview: 'Enterprise Spring Boot microservice design with robust inventory synchronization, transactional order processing, and decoupled reporting services.',
       databaseDesign: 'ACID-compliant MySQL relational database with row-level locking on inventory allocation during concurrent checkout sessions.',
@@ -248,8 +238,7 @@ export const projects = [
     solution: 'Optimised geo-queries with the Google Location API and smooth React Native render cycles.',
     metrics: [['Location', 'Real-time'], ['Platform', 'iOS / Android'], ['API', 'Google Maps']],
     tags: ['React Native', 'Google Location API', 'REST API'],
-    github: 'https://github.com/ChanukaWeerakkody?tab=repositories&q=Mediplus',
-    githubRepoHint: 'Mediplus',
+    github: 'https://github.com/ChanukaWeerakkody/Mediplus',
     architecture: {
       overview: 'Cross-platform mobile client consuming geospatial REST services with local caching and offline fallback capabilities.',
       databaseDesign: 'Geospatial coordinates and facility metadata with cached radius boundaries for low-latency client retrieval.',
@@ -273,7 +262,6 @@ export const projects = [
     metrics: [['Stack', 'MERN'], ['Auth', 'JWT'], ['Storage', 'MongoDB']],
     tags: ['MongoDB', 'Express.js', 'React', 'Node.js'],
     github: 'https://github.com/ChanukaWeerakkody?tab=repositories&q=Edu%20Zone',
-    githubRepoHint: 'Edu Zone',
     architecture: {
       overview: 'MERN stack architecture with Express.js REST API layer, Mongoose document models, and React single-page client.',
       databaseDesign: 'Document-oriented MongoDB schemas using embedded subdocuments for lesson progress and references for course enrollment indices.',
@@ -297,7 +285,6 @@ export const projects = [
     metrics: [['Architecture', 'Microservices'], ['Scope', 'End-to-end'], ['DB', 'MySQL']],
     tags: ['Spring Boot', 'MySQL', 'Microservices'],
     github: 'https://github.com/ChanukaWeerakkody/Next_Travel_Web_Application',
-    githubRepoHint: 'Next Travel',
     architecture: {
       overview: 'Service-Oriented Architecture (SOA) dividing Travel Booking into Hotel Service, Vehicle Service, Guide Service, User Service, and Booking Coordinator.',
       databaseDesign: 'Database-per-service pattern with dedicated MySQL instances preventing tight coupling and enabling independent schema evolution.',
@@ -321,7 +308,6 @@ export const projects = [
     metrics: [['Security', 'Spring Security'], ['Delivery', 'REST'], ['DB', 'MySQL']],
     tags: ['Spring Boot', 'Spring Security', 'React', 'MySQL'],
     github: 'https://github.com/ChanukaWeerakkody?tab=repositories&q=MetaFlix',
-    githubRepoHint: 'MetaFlix',
     architecture: {
       overview: 'Spring Boot media-serving backend with layered service boundaries, token verification, and chunked media stream handling.',
       databaseDesign: 'Relational catalog mapping films, genres, user purchase receipts, and subscription validity periods.',
@@ -336,6 +322,7 @@ export const projects = [
 ];
 
 export const articles = [
+  { title: 'AI Can Write Your Backend. But Can You Trust Its Security?', date: 'Dec 13, 2026', read: '10 min', tags: ['AI', 'Security', 'Backend'], url: 'https://medium.com/@chanuka.weerakkody123/ai-can-write-your-backend-but-can-you-trust-its-security-7e3ccc7c5109' },
   { title: 'How Nginx Won the Web: Architecture, Configuration, and Production Best Practices', date: 'Aug 16, 2026', read: '6 min', tags: ['Nginx', 'Security Hardening', 'DevOps'], url: 'https://medium.com/@chanuka.weerakkody123/how-nginx-won-the-web-architecture-configuration-and-production-best-practices-ed57fc7dc3d3' },
   { title: 'Scaling to Millions: How Elixir and the BEAM VM Handle Massive Traffic', date: 'Jul 25, 2026', read: '5 min', tags: ['Elixir', 'BEAM', 'Concurrency'], url: 'https://medium.com/@chanuka.weerakkody123/scaling-to-millions-how-elixir-and-the-beam-vm-handle-massive-traffic-without-breaking-a-sweat-fa6ccf769f01' },
   { title: 'Beyond Clean Code: The 3 Pillars of Scalable Backend Architecture', date: 'May 5, 2026', read: '4 min', tags: ['Kafka', 'Event Streaming', 'Architecture'], url: 'https://medium.com/@chanuka.weerakkody123/beyond-clean-code-the-3-pillars-of-scalable-backend-architecture-cebf7eb6cf3f' },
@@ -360,4 +347,15 @@ export const navItems = [
   { id: 'github', label: 'GitHub' },
   { id: 'writing', label: 'Blogs' },
   { id: 'contact', label: 'Contact' },
+];
+
+// Counted from the data above, so the About figures can't go stale.
+const CAREER_START = new Date('2024-02-01');
+const yearsExperience = Math.floor((Date.now() - CAREER_START) / (365.25 * 864e5));
+
+export const stats = [
+  { value: yearsExperience, suffix: '+', label: 'Years experience' },
+  { value: projects.length, suffix: '', label: 'Key projects' },
+  { value: skills.length, suffix: '', label: 'Technologies' },
+  { value: articles.length, suffix: '', label: 'Articles written' },
 ];

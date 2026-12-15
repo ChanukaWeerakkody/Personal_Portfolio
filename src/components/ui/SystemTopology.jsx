@@ -293,7 +293,7 @@ export default function SystemTopology({ location, highlight = null }) {
 
   return (
     <figure
-      className="glass noise relative mx-auto flex w-full max-w-[420px] flex-col overflow-hidden rounded-3xl lg:max-w-none
+      className="glass relative mx-auto flex w-full max-w-[420px] flex-col overflow-hidden rounded-3xl lg:max-w-none
                  bg-[radial-gradient(120%_80%_at_50%_0%,rgb(var(--accent)/.16),transparent_65%)]"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-40 [background-image:linear-gradient(rgb(var(--line)/.07)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--line)/.07)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(75%_65%_at_50%_45%,#000,transparent)]" />

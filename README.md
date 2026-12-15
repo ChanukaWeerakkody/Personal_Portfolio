@@ -1,6 +1,6 @@
 # Chanuka Weerakkody — Portfolio v2
 
-React 18 · Vite 6 · Tailwind 3 · Framer Motion · React Three Fiber · Lenis
+React 18 · Vite 6 · Tailwind 4 · Framer Motion · WebGL · Lenis
 
 ```bash
 npm install
@@ -18,27 +18,29 @@ Put your CV at `public/Chanuka_Weerakkody_CV.pdf`.
 | **Auto project summaries** | Recruiter / Engineer / Plain-English modes generated from structured project data. |
 | **Voice navigation** | Mic button in navbar + chat. "Go to projects", "dark mode", "open chat", "download CV". Web Speech API (Chromium/Safari); hidden where unsupported. |
 | **Timeline** | Filterable work/education timeline with scroll-linked progress line. |
-| **GitHub + Bitbucket stats** | Live GitHub REST profile/repository metrics + contribution graph, optional GitHub Readme Stats card, and a clearly labelled mocked Bitbucket activity panel for restricted/private workspaces. |
+| **GitHub stats** | Live GitHub REST profile/repository metrics and contribution graph, plus a short note on private work. |
 | **Projects** | Category + tech filters, search, animated layout, accessible modal. |
 | **Contact** | Instant per-field validation, honeypot, 30 s cooldown, EmailJS with mailto fallback. |
-| **Extras** | ⌘/Ctrl+K command palette, visible Emerald/Indigo/Violet/Rose/Amber-style accent switching, interactive terminal, 3D hero (desktop only, lazy). |
+| **Extras** | ⌘/Ctrl+K command palette, visible Emerald/Indigo/Violet/Rose/Amber-style accent switching, interactive terminal, WebGL hologram hero, holographic section watermark. |
 
 ## Editing content
 Everything lives in `src/data/profile.js`.
 
 ## Performance notes
-- Initial JS ≈ 110 kB gzip (React + Motion + app shell). Every below-the-fold section, the chat, palette, and the 3D scene are lazy chunks.
-- WebGL loads only on ≥1024px, non-reduced-motion, after `requestIdleCallback`.
-- Profile photo: 643 kB PNG → 20 kB / 49 kB responsive WebP.
-- No third-party hot-linked images; fonts use `display=swap` with preconnect.
-- Lenis smooth-scroll is skipped for `prefers-reduced-motion`.
+- **No backdrop blur on scrolling content.** Cards (`.glass`) are near-opaque; only the desktop navbar (`.glass-blur`) blurs.
+- **Shared observers.** `Reveal` uses one `IntersectionObserver`, `useSpotlight` one pointer listener for every `.spot` card, `useActiveSection` one scroll listener that reads cached offsets.
+- **Loops stop when idle.** Watermark parallax, the cursor and Lenis only request frames while something moves. The hero and topology canvases pause off screen, and `usePauseOffscreen` pauses CSS loops.
+- Lenis runs for mouse users only; touch and `prefers-reduced-motion` keep native scrolling. Nested scrollers need `data-lenis-prevent`.
+- Below-the-fold sections, the chat and the palette are lazy chunks.
 
+## Layout rhythm
+Section spacing comes from four fluid tokens in `src/index.css`: `--gutter`, `--section-y`, `--heading-gap` and `--card-gap`. Use `.section` (or `.shell` for width only) rather than per-section padding.
 
 ## Public project / NDA policy
-The public Projects section intentionally contains personal/open-source work only. Client and company-specific production systems from the CV are not exposed as portfolio projects. Where an exact public repository slug could not be independently verified, the project card links to a GitHub repository search for the project name instead of inventing a repository URL.
+The public Projects section intentionally contains personal/open-source work only. Client and company-specific production systems from the CV are not exposed as portfolio projects. Projects without a suitable public repository have `github: null` and show no link.
 
 ## Accent colours
 Accent selection is persisted in `localStorage` and applied through the `--accent` CSS variable, so Tailwind utility classes such as `bg-accent`, `text-accent`, focus rings and hover states update consistently.
 
 ## Scroll spy
-Navbar state is driven by `IntersectionObserver` with a scroll-position fallback. This avoids active-tab flicker when adjacent sections overlap the observer band and keeps keyboard/mobile navigation in sync.
+`useActiveSection` is a single store shared by the navbar and watermark. It measures section offsets when the page changes size and only compares numbers while scrolling.

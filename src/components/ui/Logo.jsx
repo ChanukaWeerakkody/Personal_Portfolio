@@ -162,7 +162,7 @@ export default function Logo({
         />
 
         {/* Ripple ring around the dot */}
-        {animated && (
+        {animated && hovered && (
           <motion.circle
             cx={DOT.cx}
             cy={DOT.cy}
@@ -170,13 +170,9 @@ export default function Logo({
             fill="none"
             stroke={accentGlow}
             strokeWidth={8}
-            animate={
-              hovered
-                ? { r: [DOT.r, DOT.r + 70, DOT.r + 100], opacity: [0.9, 0.4, 0] }
-                : { r: [DOT.r, DOT.r + 30, DOT.r], opacity: [0.35, 0.08, 0.35] }
-            }
+            animate={{ r: [DOT.r, DOT.r + 70, DOT.r + 100], opacity: [0.9, 0.4, 0] }}
             transition={{
-              duration: hovered ? 1.2 : 2.6,
+              duration: 1.2,
               repeat: Infinity,
               ease: 'easeOut',
             }}

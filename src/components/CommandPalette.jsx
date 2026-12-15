@@ -321,7 +321,7 @@ export default function CommandPalette({ isOpen: propIsOpen, onClose: propOnClos
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[80] flex items-start justify-center bg-black/50 px-4 pt-[15vh] backdrop-blur-sm"
+          className="fixed inset-0 z-[80] flex items-start justify-center bg-black/70 px-4 pt-[15vh]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -386,7 +386,7 @@ export default function CommandPalette({ isOpen: propIsOpen, onClose: propOnClos
               id="cmd-list"
               ref={listRef}
               role="listbox"
-              className="scroll-thin max-h-[50vh] overflow-y-auto overscroll-contain p-2"
+              data-lenis-prevent className="scroll-thin max-h-[50vh] overflow-y-auto overscroll-contain p-2"
             >
               {filtered.length === 0 && (
                 <li className="px-3 py-8 text-center text-sm text-muted">

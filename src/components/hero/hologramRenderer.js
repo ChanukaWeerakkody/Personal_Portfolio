@@ -1,10 +1,14 @@
 // Asset pixels map 2:1 to "units"; the face artwork is a 250×370 unit plate. Origin = its centre, y down.
 const UNIT_W = 250;
 const UNIT_H = 370;
-const BASE_Y = 186;
+const BASE_Y = 180; // centre of the emitter rings, where the motes rise from
 const MAX_YAW = 0.5; // radians
 const MAX_PITCH = 0.3;
 const AMBIENT = 420;
+
+// Blink timing in seconds: lids drop faster than they lift, at irregular intervals, sometimes twice.
+const BLINK = { close: 0.06, hold: 0.015, open: 0.085, every: [3.5, 5.5], twice: 0.18, gap: 0.12 };
+const BLINK_TIME = BLINK.close + BLINK.hold + BLINK.open;
 
 /* ── Shaders ─────────────────────────────────────────────────────────────── */
 
@@ -14,12 +18,21 @@ uniform vec2 uRes;       // canvas, device px
 uniform vec3 uBox;       // hologram centre x, y and px per unit
 uniform vec2 uTilt;      // yaw, pitch
 uniform float uTime, uDpr, uFlicker, uLock, uStars;
-uniform vec3 uAccent, uHot;
+uniform vec3 uAccent, uHot, uBg;
+uniform float uAwake;    // 0 = resting, 1 = hovered: everything glows brighter
 uniform float uInk;      // 0 = light on dark, 1 = ink on light
 uniform vec2 uGlitch;    // band centre (units), horizontal slip (units)
 `;
 
-const VERT_COMMON = `${COMMON}
+// Eye-local coordinates (x grows outwards on both sides), and the patch where drawn eyes replace the artwork.
+const EYES = `
+vec2 eyeLocal(vec2 p) { return vec2(abs(p.x - .9) - 42.7, p.y + 28.); }
+float eyePatch(vec2 e) { return 1. - smoothstep(.78, 1.08, length(e / vec2(26., 14.))); }
+// Below the chin the neck dissolves into the light of the emitter.
+float neckFade(float y) { return smoothstep(166., 112., y); }
+`;
+
+const VERT_COMMON = `${COMMON}${EYES}
 vec3 turn(vec3 p, vec2 a) {
   vec2 s = sin(a), c = cos(a);
   p = vec3(p.x * c.x + p.z * s.x, p.y, p.z * c.x - p.x * s.x);
@@ -32,19 +45,30 @@ vec3 project(vec3 p) {
 }
 // Takes project()'s result; keeping a real w makes varyings perspective-correct.
 vec4 clip(vec3 q) { return vec4(q.x / uRes.x * 2. - 1., 1. - q.y / uRes.y * 2., 0., 1.) / q.z; }
-// Soft spots over both irises.
-float iris(vec2 p) { vec2 d = vec2(abs(p.x) - 44., p.y + 27.) / vec2(9., 7.); return exp(-dot(d, d)); }
 float levitate() { return sin(uTime * 1.1) * 4.; }
 float slip(float y) { return uGlitch.y * step(abs(y - uGlitch.x), 14.); }
 `;
 
-const FRAG_COMMON = `${COMMON}
+const FRAG_COMMON = `${COMMON}${EYES}
 // Dark theme adds light to the page, light theme prints ink on it.
 void emit(vec3 c, float a) {
   a = clamp(a * uFlicker, 0., 1.);
   gl_FragColor = vec4(c * a, mix(max(c.r, max(c.g, c.b)) * a, a, uInk));
 }
+// Solid, occluding version: light (or ink) c, a sitting on a body of coverage m.
+void emitOn(vec3 body, float m, vec3 c, float a) {
+  a = clamp(a * uFlicker, 0., 1.);
+  vec3 lit = c * a;
+  gl_FragColor = mix(
+    vec4(body * m + lit, max(m, max(lit.r, max(lit.g, lit.b)))),
+    vec4(mix(body * m, c, a), a + m * (1. - a)), uInk);
+}
 float scanline() { return .8 + .2 * sin(gl_FragCoord.y / uDpr * 2.0944 + uTime * 5.); }
+// Spin a colour around the grey axis: iridescence that always derives from the accent.
+vec3 hue(vec3 c, float a) {
+  vec3 k = vec3(.57735);
+  return clamp(c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a)), 0., 1.);
+}
 vec3 ramp(float i) { return mix(uAccent, uHot, smoothstep(.62, 1., i) * .85); }
 `;
 
@@ -86,14 +110,12 @@ void main() {
   float band = exp(-pow((home.y - mix(230., -230., mod(uTime * .22, 1.4))) / 12., 2.));
   float homeA = ambient > .5
     ? (.25 + .65 * aSeed.x) * smoothstep(0., .12, rise) * smoothstep(1., .6, rise)
-    : pow(aInfo.x, 1.25) * mix(.62, 1., uInk) * (.8 + .2 * twinkle) + band * .3 * aInfo.x;
+    : (pow(aInfo.x, 1.25) * mix(mix(.2, .52, uAwake), .8, uInk) * (.8 + .2 * twinkle) + band * .25 * aInfo.x)
+      * neckFade(aHome.y) * (1. - eyePatch(eyeLocal(aHome.xy)) * uLock);
   float a = mix(starA, homeA, smoothstep(0., .8, e)) * uStars;
 
   float heat = mix(aSeed.x * .9, aInfo.x + band * .4, e);
-  // Eyes are lit: white-hot as light, pure accent as ink.
-  float eye = ambient > .5 ? 0. : iris(aHome.xy) * e;
-  vec3 color = mix(uAccent, uHot, smoothstep(.55, 1., heat) * .85);
-  vColor = vec4(mix(color, mix(uHot, uAccent, uInk), eye), a + eye * .25 * uLock);
+  vColor = vec4(mix(uAccent, uHot, smoothstep(.55, 1., heat) * .85), a);
   vSoft = ambient;
   gl_Position = clip(vec3(p, 1.));
   float size = mix(uStep * uBox.z * mix(.7, 1.15, aInfo.x), (1.5 + aSeed.x * 3.5) * uDpr, ambient) * q.z;
@@ -109,19 +131,19 @@ void main() {
   emit(vColor.rgb, vColor.a * shape * uFlicker);
 }`;
 
-// The continuous surface under the points: glow, fringing, rim light, sheen.
+// The solid head under the points: a dark, glossy form that hides the typography behind it.
 const FACE_VERT = `${VERT_COMMON}
 attribute vec3 aPos;
 attribute vec3 aNormal;
 varying vec2 vUv;
 varying vec3 vNormal;
-varying float vY;
+varying vec2 vP;
 void main() {
   vec3 p = aPos;
   p.y += levitate();
   vUv = vec2(aPos.x / ${UNIT_W}. + .5, aPos.y / ${UNIT_H}. + .5);
   vNormal = turn(aNormal, uTilt);
-  vY = aPos.y;
+  vP = aPos.xy;
   vec3 q = project(turn(p, uTilt));
   q.x += slip(p.y) * uBox.z;
   gl_Position = clip(q);
@@ -129,90 +151,187 @@ void main() {
 
 const FACE_FRAG = `${FRAG_COMMON}
 uniform sampler2D uMap;
-uniform vec2 uLight;
+uniform sampler2D uMask;  // r: silhouette, g: the same heavily blurred, i.e. distance from the edge
+uniform vec2 uLight, uGaze;
+uniform float uOpen;      // eyelids: 0 closed, 1 open
 varying vec2 vUv;
 varying vec3 vNormal;
-varying float vY;
+varying vec2 vP;
+float band(float v, float w) { return exp(-abs(v) / w); }
+
+// x: brightness, y: heat (accent to white-hot)
+vec2 eye(vec2 e, float side) {
+  float u = clamp(e.x / 21., -1., 1.);
+  float arch = 1. - u * u;
+  float within = smoothstep(21.5, 18.5, abs(e.x));
+  float lower = 1.5 + 4.5 * arch;
+  float top = 1.5 - 7.6 * arch;                 // upper lid when fully open
+  float lid = mix(lower, top, uOpen);
+  float gap = smoothstep(0., 1.4, e.y - lid) * smoothstep(0., 1.2, lower - e.y) * within;
+
+  vec2 g = vec2(e.x * side, e.y) - vec2(uGaze.x * 6., uGaze.y * 2. - .9);
+  float d = length(g);
+  float th = atan(g.y, g.x);
+  float fibres = .55 + .45 * sin(th * 22. + sin(th * 7.) * 2.);
+  float iris = smoothstep(8.4, 7.4, d) * (.35 + .55 * fibres * smoothstep(2.5, 6.5, d)) + band(d - 7.6, .7) * .8;
+  iris *= smoothstep(2.4, 3.4, d);              // pupil
+  float core = exp(-d * d / 2.6) * 1.3;         // the light inside it
+  float ball = .1 + iris + core + exp(-d * d / 60.) * .35;
+
+  float skin = smoothstep(top - 5., top + 2., e.y) * smoothstep(lid + .5, lid - 2., e.y) * within;
+  float shade = skin * (.1 + .16 * exp(-pow((e.y - mix(top, lower, .45)) / 3.2, 2.)));
+  float lash = band(e.y - lid, .75) * within * mix(.75, 1., uOpen);
+  float crease = band(e.y - top + 3.5, .8) * smoothstep(20., 8., abs(e.x)) * .22;
+  float light = gap * ball * 1.15 + shade + lash + crease + band(e.y - lower, .7) * within * .3 * uOpen;
+  return vec2(light, clamp(gap * (core + iris * .45) + lash * .55, 0., 1.));
+}
+
 void main() {
   vec3 n = normalize(vNormal);
+  vec2 mask = texture2D(uMask, vUv).rg;
+  float fade = neckFade(vP.y);
+  vec2 e = eyeLocal(vP);
+  float patch_ = eyePatch(e);
+  float keep = 1. - patch_;
+
   float rim = pow(1. - clamp(n.z, 0., 1.), 1.6);
   // Chromatic fringe widens towards the silhouette and with tilt.
-  float d = .0035 + rim * .009 + abs(uTilt.x) * .008 + abs(uGlitch.y) * .0008;
+  float d = .003 + rim * .007 + abs(uTilt.x) * .007 + abs(uGlitch.y) * .0008;
   float i = texture2D(uMap, vUv).a;
   float l = texture2D(uMap, vUv - vec2(d, 0.)).a;
   float r = texture2D(uMap, vUv + vec2(d, 0.)).a;
-  // Wide, cheap blur so the linework blooms.
   float bloom = 0.;
   for (int k = 0; k < 8; k++) {
     float a = float(k) * .7854;
     bloom += texture2D(uMap, vUv + vec2(cos(a) * 1.48, sin(a)) * .016).a;
   }
   bloom /= 8.;
+  i *= keep; l *= keep; r *= keep; bloom *= keep;
 
+  // Studio light: a hard white edge over the crown, and two softboxes reflected in the gloss.
+  float above = smoothstep(90., -190., vP.y);
+  float edge = mask.r * smoothstep(.86, .5, mask.g);
+  float side = smoothstep(6., 70., abs(vP.x));
+  float key = edge * (.14 + 1.9 * above * above) * mix(.55, 1., side);
+  vec3 toLight = normalize(vec3(sign(vP.x) * .62, -.62, .5));
+  float gloss = pow(max(dot(n, toLight), 0.), 7.) * mask.r * side * above;
   vec3 h = normalize(normalize(vec3(uLight, .85)) + vec3(0., 0., 1.));
-  float sheen = pow(max(dot(n, h), 0.), 42.);
-  float body = smoothstep(.03, .25, bloom);
-  float sweep = exp(-pow((vY - mix(230., -230., mod(uTime * .22, 1.4))) / 16., 2.));
+  float sheen = pow(max(dot(n, h), 0.), 38.) * mask.r;
+  float sweep = exp(-pow((vP.y - mix(230., -230., mod(uTime * .22, 1.4))) / 16., 2.));
 
-  vec3 c = ramp(i) * pow(i, 1.3) * .7 + uAccent * bloom * .42;
-  c += uAccent.gbr * max(l - i, 0.) * .55 + uAccent.brg * max(r - i, 0.) * .55;
-  c += uAccent * rim * body * .5;
-  c += mix(uAccent, uHot, .5) * sheen * body * (.1 + bloom) * .9;
-  c += uAccent * sweep * (.1 * body + i * .5);
-  float level = max(c.r, max(c.g, c.b));
-  float inkA = clamp(i * .6 + bloom * .3 + rim * body * .3 + sheen * bloom * .5 + sweep * .1 * body, 0., 1.);
-  float a = mix(1., inkA, uInk) * scanline() * uLock;
-  emit(mix(c, mix(uAccent, uHot, clamp(i * .9, 0., 1.)), uInk), level > .002 ? a : 0.);
+  float gain = mix(.3, .8, uAwake);
+  vec3 c = (ramp(i) * pow(i, 1.3) * .7 + uAccent * bloom * .42) * gain;
+  c += (uAccent.gbr * max(l - i, 0.) + uAccent.brg * max(r - i, 0.)) * .45 * gain;
+  c += uAccent * sweep * (.05 + i * .4) * mask.r;
+  c += mix(uAccent, uHot, .5) * sheen * (.08 + bloom * .6) * gain;
+  c += mix(uAccent, uHot, .78) * (key + gloss * .75);
+  // Iridescence slides around the silhouette as the head turns.
+  c += hue(uAccent, 1.2 * sin(vUv.y * 9. + uTilt.x * 5. + uTime * .9)) * edge * .4 * (.4 + uAwake);
+
+  // Lamps at the temples.
+  vec2 t = vec2(abs(vP.x) - 96., vP.y + 6.);
+  float lamp = length(max(abs(t) - vec2(.8, 9.), 0.));
+  float lampA = (smoothstep(2.6, 1.2, lamp) + exp(-lamp / 7.) * .5) * (.75 + .25 * sin(uTime * 1.7) + uAwake * .35);
+  c += mix(uAccent, uHot, smoothstep(3., 0., lamp) * .6) * lampA;
+
+  vec2 look = eye(e, sign(vP.x - .9)) * vec2(smoothstep(0., .5, patch_) * (.9 + .25 * uAwake), 1.);
+  float halo = exp(-dot(e / vec2(24., 14.), e / vec2(24., 14.))) * uOpen;
+  c += mix(uAccent, uHot, look.y) * look.x + uAccent * halo * (.3 + .2 * uAwake);
+  c *= fade;
+
+  vec3 body = mix(uBg, uAccent, mix(.035 + .05 * above, .1, uInk));
+  float ink = i * .55 + bloom * .25 + key * .35 + gloss * .18 + sweep * .05 * mask.r + lampA * .8 + look.x * .95 + halo * .2
+    + patch_ * .24 * (1. - uOpen * .6);
+  float lit = scanline() * uLock;
+  emitOn(body, mask.r * fade * uLock, mix(c, mix(uAccent, uHot, clamp(i * .8 + look.y, 0., 1.)), uInk), mix(lit, clamp(ink * fade, 0., 1.) * lit, uInk));
 }`;
 
-// Projector: a floor disc with rings, ticks and grid, and the light cone it throws.
+// Everything around the head, one quad per part, drawn in this order:
+// 0 backlight · 1 shadow under the rings · 2 floor ring · 3 middle ring · 4 top ring · 5 beam into the neck
+const PARTS = [0, 1, 2, 3, 4, 5];
 const BASE_VERT = `${VERT_COMMON}
 attribute vec2 aQuad;
-uniform float uBeam;
+uniform float uPart;
 varying vec2 vP;
 void main() {
   vP = aQuad;
   vec3 p;
-  if (uBeam > .5) {
-    float up = .5 - aQuad.y * .5;
-    p = vec3(aQuad.x * mix(95., 185., up), mix(${BASE_Y}., -190., up), 0.);
-    p = turn(p, uTilt * .35);
+  if (uPart < .5) {
+    p = vec3(aQuad * 330. + vec2(uTilt.x * -24., -20.), 0.);
+  } else if (uPart < 4.5) {
+    // Rings lie flat and lean with the head at half strength. Each sits higher than the one below
+    // and slides by its height, so the stack reads as solid.
+    float r = uPart < 1.5 ? 214. : uPart < 2.5 ? 196. : uPart < 3.5 ? 138. : 90.;
+    float lift = uPart < 1.5 ? 34. : uPart < 2.5 ? 16. : uPart < 3.5 ? 2. : -11.;
+    p = turn(vec3(aQuad.x * r, 0., aQuad.y * r), vec2(0., .2 + uTilt.y * .45));
+    p += vec3(uTilt.x * lift * -.8, ${BASE_Y}. + lift, 0.);
   } else {
-    // The disc leans with the head, at half strength, for parallax between the layers.
-    p = turn(vec3(aQuad.x * 215., 0., aQuad.y * 215.), vec2(0., .24 + uTilt.y * .5)) + vec3(uTilt.x * -14., ${BASE_Y}., 0.);
+    float up = .5 - aQuad.y * .5;
+    p = turn(vec3(aQuad.x * mix(58., 92., up), mix(${BASE_Y - 6}., 70., up), 0.), uTilt * vec2(.6, .4));
   }
   gl_Position = clip(project(p));
 }`;
 
 const BASE_FRAG = `${FRAG_COMMON}
-uniform float uBeam;
+uniform float uPart, uBurst;
 varying vec2 vP;
+const float TAU = 6.28318;
 float line(float v, float at, float w) { return smoothstep(w, 0., abs(v - at)); }
+float ticks(float th, float n, float duty) { return step(duty, fract(th / TAU * n)); }
 void main() {
-  float a;
-  if (uBeam > .5) {
-    float up = .5 - vP.y * .5;
-    float edge = smoothstep(1., .55, abs(vP.x));
-    float rays = .6 + .4 * sin(vP.x * 23. + sin(uTime * .6) * 3.) * sin(vP.x * 9. - uTime * .7);
-    a = edge * rays * pow(1. - up, 1.7) * .3 * scanline();
-  } else {
-    float r = length(vP) / (.25 + .75 * uStars);
-    float th = atan(vP.y, vP.x);
-    float spin = uTime * .35;
-    float ticks = step(.62, fract((th + spin) * 11.459)) * smoothstep(.03, .02, abs(r - .7));
-    float arcs = smoothstep(.2, .6, sin(th * 3. - spin * 2.2)) * line(r, .84, .014);
-    float comet = pow(fract((th - uTime * .9) / 6.2832), 6.) * line(r, .56, .02);
-    float pulseR = fract(uTime * .32);
-    float pulse = line(r, pulseR, .05) * (1. - pulseR);
-    vec2 g = abs(fract(vP * 9.) - .5);
-    float grid = smoothstep(.45, .5, max(g.x, g.y)) * smoothstep(.95, .2, r) * .28;
-    float core = exp(-r * r * 9.) * .5;
-    a = line(r, .56, .012) * .8 + line(r, .93, .009) * .55 + line(r, .38, .01) * .4
-      + ticks * .6 + arcs + comet * 1.2 + pulse * .45 + grid + core;
-    // The near half passes behind the text, so it stays faint.
-    a *= smoothstep(1., .96, r) * mix(.9, .22, smoothstep(-.1, .75, vP.y));
+  float r = length(vP);
+  float th = atan(vP.y, vP.x);
+  float a = 0.;
+  float shift = 0.;        // hue rotation, in radians
+
+  if (uPart < .5) {
+    // Backlight that lifts the silhouette off the page, and the shockwave from a click.
+    float wave = exp(-abs(r - (1. - uBurst)) * 40.) * uBurst;
+    a = exp(-r * r * 5.) * (.13 + .1 * uAwake) + wave * .6;
+    emit(mix(uAccent, uHot, wave * .5), a * smoothstep(1., .8, r) * uStars);
+    return;
   }
-  emit(mix(uAccent, uHot, clamp(a - .75, 0., 1.) * .7), a * uStars);
+  if (uPart < 1.5) {
+    float shade = smoothstep(1., .25, r) * uStars;
+    emitOn(uBg * .3, shade * .6 * (1. - uInk), mix(vec3(0.), uAccent * .55, uInk), shade * .26 * uInk);
+    return;
+  }
+
+  if (uPart < 2.5) {
+    // Floor: instrument dial, travelling nodes, a coordinate grid and slow pulses moving outwards.
+    r /= .25 + .75 * uStars;
+    float spin = uTime * .2;
+    float dial = ticks(th + spin, 96., .64) * line(r, .885, .03) + ticks(th + spin, 12., .93) * line(r, .86, .045);
+    float node = smoothstep(.99, 1., cos(th * 3. - uTime * .8)) * line(r, .965, .032);
+    float pr = fract(uTime * .22);
+    vec2 g = abs(fract(vP * 9.) - .5);
+    float grid = smoothstep(.45, .5, max(g.x, g.y)) * smoothstep(.85, .3, r) * .22;
+    a = line(r, .965, .013) * .85 + dial * .6 + ticks(th - spin * 1.6, 24., .35) * line(r, .775, .011) * .6
+      + node * 1.2 + grid + line(r, pr, .06) * (1. - pr) * .4 + line(r, 1. - uBurst, .08) * uBurst * 1.6;
+    shift = sin(th + uTime * .3) * .5;
+  } else if (uPart < 4.5) {
+    // Raised rings spin against each other, each chased by a comet of light.
+    float dir = uPart < 3.5 ? -1. : 1.;
+    float spin = uTime * .45 * dir;
+    float comet = pow(fract(dir * (th - uTime * dir) / TAU), 6.);
+    a = line(r, .95, .02) * .85 + comet * line(r, .95, .045) * 1.1
+      + ticks(th + spin, uPart < 3.5 ? 64. : 36., .5) * line(r, .82, .055) * .5
+      + smoothstep(.3, .6, sin(th * 3. + spin * 2.)) * line(r, .68, .02) * .8
+      + exp(-r * r * 4.) * (uPart < 3.5 ? .14 : .5);
+    shift = sin(th * 2. - uTime * .5) * .35;
+  } else {
+    // Light climbing out of the top ring; the neck fades into it.
+    float up = .5 - vP.y * .5;
+    float rays = .7 + .3 * sin(vP.x * 14. + sin(uTime * .5) * 2.) * sin(vP.x * 6. - uTime * .6);
+    a = smoothstep(1., .35, abs(vP.x)) * rays * smoothstep(0., .12, up) * pow(1. - up, 1.4) * .34 * scanline();
+  }
+  if (uPart < 4.5) {
+    float shimmer = .9 + .1 * sin(uTime * 1.7 - r * 5.);
+    a *= smoothstep(1., .985, r) * shimmer * mix(.75, 1., smoothstep(-1., .4, vP.y)); // far side recedes
+    shift *= smoothstep(0., .6, r); // every hue meets at the centre, so blend back to the accent
+  }
+  a *= .82 + .3 * uAwake;
+  emit(mix(hue(uAccent, shift), uHot, clamp(a - .75, 0., 1.) * .7), a * uStars);
 }`;
 
 /* ── Geometry ────────────────────────────────────────────────────────────── */
@@ -246,6 +365,64 @@ function buildSurface(cols = 50, rows = 74) {
     }
   }
   return { verts: new Float32Array(verts), index: new Uint16Array(index) };
+}
+
+/** Silhouette of the artwork as a texture: r = solid fill, g = wide blur of it. */
+function buildMask(image) {
+  const w = UNIT_W; const h = UNIT_H;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(image, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const ends = Array.from({ length: h }, (_, y) => {
+    let lo = w; let hi = -1;
+    for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 70) { lo = Math.min(lo, x); hi = x; }
+    return hi < 0 ? null : [lo, hi];
+  });
+  // Median over neighbouring rows drops stray specks outside the outline, then a mean smooths it.
+  const around = (rows, y, pick) => {
+    const near = rows.slice(Math.max(0, y - 4), y + 5).filter(Boolean);
+    return rows[y] && [0, 1].map((k) => pick(near.map((e) => e[k])));
+  };
+  const median = (v) => v.sort((a, b) => a - b)[v.length >> 1];
+  const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+  const clean = ends.map((_, y) => around(ends, y, median));
+  const fill = new Float32Array(w * h);
+  // The outline is faint at the very top, so round the crown off from a row where it is reliable.
+  const top = clean.findIndex(Boolean); const CROWN = 16;
+  const full = clean[top + CROWN];
+  clean.forEach((_, y) => {
+    let row = around(clean, y, mean);
+    if (row && full && y < top + CROWN) {
+      const cx = (full[0] + full[1]) / 2;
+      const half = ((full[1] - full[0]) / 2) * Math.sqrt((y - top + 0.5) / CROWN);
+      row = [cx - half, cx + half];
+    }
+    // Fractional coverage at both ends keeps the edge free of stair steps.
+    if (row) for (let x = 0; x < w; x++) fill[y * w + x] = Math.max(0, Math.min(1, x - row[0] + 1, row[1] - x + 1));
+  });
+  const blur = (src, rad, passes) => {
+    let a = src;
+    for (let p = 0; p < passes * 2; p++) {
+      const [dx, lines, len] = p % 2 ? [w, w, h] : [1, h, w];
+      const out = new Float32Array(w * h);
+      for (let n = 0; n < lines; n++) {
+        const at = (k) => (p % 2 ? n : n * w) + k * dx;
+        let sum = 0;
+        for (let k = -rad; k < len; k++) {
+          if (k + rad < len) sum += a[at(k + rad)];
+          if (k - rad - 1 >= 0) sum -= a[at(k - rad - 1)];
+          if (k >= 0) out[at(k)] = sum / (rad * 2 + 1);
+        }
+      }
+      a = out;
+    }
+    return a;
+  };
+  const soft = blur(fill, 1, 1); const wide = blur(fill, 4, 2);
+  const out = new Uint8Array(w * h * 4);
+  for (let k = 0; k < w * h; k++) { out[k * 4] = soft[k] * 255; out[k * 4 + 1] = wide[k] * 255; out[k * 4 + 3] = 255; }
+  return out;
 }
 
 /** One point per `step` units wherever the artwork glows, plus the ambient motes. */
@@ -282,7 +459,7 @@ const rgb = (style, name) => {
 /** Live palette, straight from the CSS variables that theme.jsx and index.css control. */
 const readTheme = () => {
   const s = getComputedStyle(document.documentElement);
-  return { uAccent: rgb(s, '--accent'), uHot: rgb(s, '--holo-hot'), ink: Number(s.getPropertyValue('--holo-ink')) || 0 };
+  return { uAccent: rgb(s, '--accent'), uHot: rgb(s, '--holo-hot'), uBg: rgb(s, '--bg'), ink: Number(s.getPropertyValue('--holo-ink')) || 0 };
 };
 
 /* ── Renderer ────────────────────────────────────────────────────────────── */
@@ -310,9 +487,11 @@ function link(gl, vert, frag) {
  * integrates a tilt spring and sets uniforms. Returns null when WebGL is unavailable.
  *
  * @param box   element marking where the hologram plate sits inside the canvas
+ * @param onTilt called each frame with the eased tilt (-1..1), so DOM layers can share this loop
+ * @param onWake called with true/false when the hologram brightens or settles
  * @param still render single frames only (prefers-reduced-motion)
  */
-export function createHologramRenderer(canvas, { box, image, still = false, onLost } = {}) {
+export function createHologramRenderer(canvas, { box, image, still = false, onLost, onTilt, onWake } = {}) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, powerPreference: 'low-power' });
   if (!gl || gl.isContextLost()) return null;
 
@@ -343,18 +522,23 @@ export function createHologramRenderer(canvas, { box, image, still = false, onLo
   const quad = upload(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
   const surfaceVerts = upload(surface.verts);
   const surfaceIndex = upload(surface.index, gl.ELEMENT_ARRAY_BUFFER);
-  const texture = gl.createTexture();
+  const textures = [gl.createTexture(), gl.createTexture()]; // artwork, silhouette
   let pointBuffer = null; let count = 0;
 
   let target = readTheme();
-  const colors = { uAccent: [...target.uAccent], uHot: [...target.uHot] };
+  const colors = { uAccent: [...target.uAccent], uHot: [...target.uHot], uBg: [...target.uBg] };
   let goal = { stars: still ? 1 : 0, gather: still ? 1 : 0 };
   let { stars, gather } = goal;
   let lock = gather;
   let scatter = 0;
+  let burst = 0; // 1 → 0 after a click: a shockwave, and the face shivers apart
   let time = still ? 1.5 : 0;
   const tilt = [0, 0]; const velocity = [0, 0]; const aim = [0, 0];
   let tracking = false;
+  // Brighter while hovered, or until `wakeUntil` after a tap or scroll on touch screens.
+  let hover = false; let wakeUntil = 0; let awake = 0; let awakeGoal = false;
+  // Eyes are always open apart from blinks.
+  let lids = 1; let blinkAt = 0; let second = false; const gaze = [0, 0];
   let flicker = 1; const glitch = [0, 0]; let nextGlitch = 7;
   let raf = 0; let last = 0; let visible = true; let dead = false;
   let layout = { res: [1, 1], box: [0, 0, 1], dpr: 1 };
@@ -372,6 +556,8 @@ export function createHologramRenderer(canvas, { box, image, still = false, onLo
     gl.uniform1f(u.uStars, stars);
     gl.uniform3fv(u.uAccent, colors.uAccent);
     gl.uniform3fv(u.uHot, colors.uHot);
+    gl.uniform3fv(u.uBg, colors.uBg);
+    gl.uniform1f(u.uAwake, awake);
     gl.uniform1f(u.uInk, target.ink);
     gl.uniform2fv(u.uGlitch, glitch);
     return u;
@@ -380,26 +566,59 @@ export function createHologramRenderer(canvas, { box, image, still = false, onLo
   const draw = () => {
     if (dead) return;
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.blendFunc(gl.ONE, target.ink ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
+    const solid = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const light = () => gl.blendFunc(gl.ONE, target.ink ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
+    const scene = (part) => {
+      bind(base, quad, 2, [['aQuad', 2, 0]]);
+      const u = activate(base);
+      gl.uniform1f(u.uBurst, burst);
+      gl.uniform1f(u.uPart, part);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
 
-    bind(base, quad, 2, [['aQuad', 2, 0]]);
-    let u = activate(base);
-    for (const beam of [1, 0]) { gl.uniform1f(u.uBeam, beam); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    PARTS.forEach((part) => { if (part === 1) solid(); else light(); scene(part); });
     if (!count) return;
 
+    let u;
     if (lock > 0.01) {
+      solid();
       bind(face, surfaceVerts, 6, [['aPos', 3, 0], ['aNormal', 3, 3]]);
       u = activate(face);
+      gl.uniform1i(u.uMap, 0);
+      gl.uniform1i(u.uMask, 1);
       gl.uniform2f(u.uLight, aim[0] * 1.1, aim[1] * 1.1 - 0.25);
+      gl.uniform2fv(u.uGaze, gaze);
+      gl.uniform1f(u.uOpen, lids);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, surfaceIndex);
       gl.drawElements(gl.TRIANGLES, surface.index.length, gl.UNSIGNED_SHORT, 0);
+      light();
     }
 
     bind(points, pointBuffer, 9, [['aHome', 3, 0], ['aSeed', 4, 3], ['aInfo', 2, 7]]);
     u = activate(points);
-    gl.uniform1f(u.uGather, Math.min(gather, 1 - scatter));
+    gl.uniform1f(u.uGather, Math.min(gather, 1 - Math.max(scatter, burst * burst * 0.5)));
     gl.uniform1f(u.uStep, step);
     gl.drawArrays(gl.POINTS, 0, count);
+  };
+
+  const setAwake = (v) => {
+    if (v === awakeGoal) return;
+    awakeGoal = v;
+    onWake?.(v);
+  };
+
+  /** How far the lids are shut right now (0..1). Also schedules the next blink when one ends. */
+  const blink = () => {
+    const age = time - blinkAt;
+    if (age < 0) return 0;
+    if (age >= BLINK_TIME) {
+      second = !second && Math.random() < BLINK.twice;
+      const [min, max] = BLINK.every;
+      blinkAt = time + (second ? BLINK.gap : min + Math.random() * (max - min));
+      return 0;
+    }
+    const v = Math.min(1, age / BLINK.close, (BLINK_TIME - age) / BLINK.open);
+    return v * v * (3 - 2 * v);
   };
 
   const simulate = (dt) => {
@@ -408,8 +627,15 @@ export function createHologramRenderer(canvas, { box, image, still = false, onLo
       stars = Math.min(goal.stars, stars + dt / 0.6);
       gather = Math.min(goal.gather, gather + dt / 1.35);
     }
-    const locked = gather > 0.85 && scatter < 0.04 ? 1 : 0;
+    burst = Math.max(0, burst - dt / 1.1);
+    const locked = gather > 0.85 && scatter < 0.04 && burst < 0.35 ? 1 : 0;
     lock += (locked - lock) * (1 - Math.exp(-dt * (locked ? 3.5 : 12)));
+
+    setAwake((hover || time < wakeUntil) && lock > 0.6);
+    awake += ((awakeGoal ? 1 : 0) - awake) * (1 - Math.exp(-dt * (awakeGoal ? 6 : 3.2)));
+    if (lock < 0.9) blinkAt = Math.max(blinkAt, time + 2.5); // always appears with its eyes open
+    lids = 1 - blink();
+    for (let i = 0; i < 2; i++) gaze[i] += ((tracking ? aim[i] * 1.6 : 0) - gaze[i]) * (1 - Math.exp(-dt * 10));
 
     // Damped spring towards the cursor; with no cursor the head sways gently on its own.
     const rest = tracking ? aim : [Math.sin(time * 0.5) * 0.28, Math.sin(time * 0.37) * 0.14];
@@ -437,6 +663,7 @@ export function createHologramRenderer(canvas, { box, image, still = false, onLo
     const dt = Math.min(0.033, (now - last) / 1000); last = now;
     simulate(dt);
     draw();
+    onTilt?.(tilt[0] / MAX_YAW, tilt[1] / MAX_PITCH);
   };
   const run = () => {
     cancelAnimationFrame(raf);
@@ -445,7 +672,7 @@ export function createHologramRenderer(canvas, { box, image, still = false, onLo
   };
 
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const w = canvas.clientWidth; const h = canvas.clientHeight;
     if (!w || !h) return;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
@@ -464,9 +691,13 @@ export function createHologramRenderer(canvas, { box, image, still = false, onLo
     if (dead) return;
     const data = buildPoints(image, step);
     pointBuffer = upload(data); count = data.length / 9;
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    textures.forEach((t, unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (unit) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, UNIT_W, UNIT_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildMask(image));
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    });
     if (still) draw();
   }).catch(() => { if (!dead) onLost?.(); });
 
@@ -478,41 +709,63 @@ export function createHologramRenderer(canvas, { box, image, still = false, onLo
   // Theme switches only touch attributes on <html>, so this catches every route to a colour change.
   const mo = new MutationObserver(() => {
     target = readTheme();
-    if (still) { colors.uAccent = target.uAccent; colors.uHot = target.uHot; draw(); }
+    if (still) { colors.uAccent = target.uAccent; colors.uHot = target.uHot; colors.uBg = target.uBg; draw(); }
   });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
 
+  const over = (e) => {
+    const b = box.getBoundingClientRect();
+    return e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom;
+  };
   // Aim is measured from the hologram itself, so looking straight at it means facing forward.
   const onMove = (e) => {
-    if (e.pointerType === 'touch') return;
+    if (!visible || e.pointerType === 'touch') return;
+    hover = over(e);
+    if (still) {
+      // Reduced motion: the two states swap without any movement.
+      if (hover !== awakeGoal) { setAwake(hover); awake = hover ? 1 : 0; draw(); }
+      return;
+    }
     const b = box.getBoundingClientRect();
     const clamp = (v) => Math.max(-1, Math.min(1, v));
     aim[0] = clamp((e.clientX - b.left - b.width / 2) / (window.innerWidth * 0.5));
     aim[1] = clamp((e.clientY - b.top - b.height / 2) / (window.innerHeight * 0.5));
     tracking = true;
   };
-  const onLeave = () => { tracking = false; aim[0] = 0; aim[1] = 0; };
-  if (!still) {
-    window.addEventListener('pointermove', onMove, { passive: true });
-    document.documentElement.addEventListener('pointerleave', onLeave);
-    window.addEventListener('blur', onLeave);
-  }
+  // Pressing the hologram sends a pulse through it. Touch has no hover, so there a tap brightens it.
+  const onDown = (e) => {
+    if (still || !visible || lock < 0.9 || e.target.closest?.('a, button, input') || !over(e)) return;
+    if (e.pointerType === 'touch') wakeUntil = time + 4; else burst = 1;
+  };
+  const onLeave = () => {
+    tracking = false; hover = false; aim[0] = 0; aim[1] = 0;
+    if (still && awakeGoal) { setAwake(false); awake = 0; draw(); }
+  };
+  window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointerdown', onDown, { passive: true });
+  document.documentElement.addEventListener('pointerleave', onLeave);
+  window.addEventListener('blur', onLeave);
+  const touch = window.matchMedia('(hover: none)').matches;
   const onLostContext = (e) => { e.preventDefault(); dead = true; cancelAnimationFrame(raf); onLost?.(); };
   canvas.addEventListener('webglcontextlost', onLostContext);
 
   return {
     set: (next) => { if (!still) goal = { stars: next.stars ? 1 : 0, gather: next.gather ? 1 : 0 }; },
-    scatter: (v) => { scatter = still ? 0 : v; },
+    scatter: (v) => {
+      scatter = still ? 0 : v;
+      if (touch && window.scrollY > 0) wakeUntil = time + 1.4; // it notices you scrolling
+    },
     destroy: () => {
       dead = true;
       cancelAnimationFrame(raf);
       ro.disconnect(); io.disconnect(); mo.disconnect();
       window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onDown);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       window.removeEventListener('blur', onLeave);
       canvas.removeEventListener('webglcontextlost', onLostContext);
       buffers.forEach((b) => gl.deleteBuffer(b));
-      gl.deleteTexture(texture);
+      textures.forEach((t) => gl.deleteTexture(t));
       [points, face, base].forEach((p) => gl.deleteProgram(p.program));
     },
   };

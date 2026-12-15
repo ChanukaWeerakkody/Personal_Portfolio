@@ -53,8 +53,9 @@ export default async function handler(req, res) {
           'anthropic-version': '2023-06-01',
         },
         body: JSON.stringify({
-          model: process.env.CHAT_MODEL || 'claude-3-5-haiku-20241022',
-          max_tokens: 300,
+          model: process.env.CHAT_MODEL || 'claude-haiku-5-5',
+          max_tokens: 1024, // thinking tokens count towards this, so leave room for the answer
+          ...(!process.env.CHAT_MODEL && { output_config: { effort: 'low' } }),
           system: SYSTEM,
           messages,
         }),

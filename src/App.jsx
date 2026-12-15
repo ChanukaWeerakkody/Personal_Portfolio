@@ -7,6 +7,8 @@ import { parseVoiceCommand, VOICE_HELP } from '@/lib/voiceCommands';
 import { scrollToId } from '@/lib/utils';
 import { speak, useVoice } from '@/hooks/useVoice';
 import { useLenis } from '@/hooks/useLenis';
+import { usePauseOffscreen } from '@/hooks/usePauseOffscreen';
+import { useSpotlight } from '@/hooks/useSpotlight';
 import { profile } from '@/data/profile';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import Navbar from '@/components/Navbar';
@@ -33,6 +35,8 @@ const SectionFallback = () => <div className="mx-auto h-[60vh] max-w-6xl px-5" a
 
 function Shell() {
   useLenis();
+  useSpotlight();
+  usePauseOffscreen();
   const { setTheme } = useTheme();
   const { setChatOpen, setPaletteOpen, toast } = useApp();
   const [heard, setHeard] = useState(false);

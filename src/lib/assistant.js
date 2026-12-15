@@ -32,7 +32,7 @@ const DOCS = [
   { id: 'location', section: 'contact', kw: 'location live based country city where timezone remote sri lanka colombo',
     answer: () => `Based in ${profile.location} (UTC+5:30), fully available for remote engineering roles and global distributed teams.` },
   { id: 'writing', section: 'writing', kw: 'blog articles writing medium posts write publish nginx microservices prisma security aes ' + articles.map(a => a.title).join(' '),
-    answer: () => `He writes technical architecture deep dives on Medium:\n${articles.map(a => `• "${a.title}" (${a.readingTime}): ${a.summary}`).join('\n')}` },
+    answer: () => `He writes technical architecture deep dives on Medium:\n${articles.map(a => `• "${a.title}" (${a.date}, ${a.read} read)`).join('\n')}` },
   { id: 'github', section: 'github', kw: 'github open source contributions repos repositories commits activity',
     answer: () => `Public GitHub profile: ${profile.githubUrl}. The GitHub Activity section displays verified repository metrics and contribution frequency.` },
   ...skills.map((s) => ({
@@ -48,7 +48,7 @@ const DOCS = [
     kw: `${p.title} ${p.tags.join(' ')} ${p.description} ${p.category} ${p.challenge} ${p.solution} ${p.architecture?.overview || ''}`,
     answer: () => {
       const arch = p.architecture ? `\nArchitecture: ${p.architecture.overview}\nSecurity & DB: ${p.architecture.security} | ${p.architecture.databaseDesign}` : '';
-      return `${p.title} (${p.year}) [${p.category}]:\n${p.description}\nKey Challenge: ${p.challenge}\nEngineered Solution: ${p.solution}${arch}\nRepo: ${p.github}`;
+      return `${p.title} (${p.year}) [${p.category}]:\n${p.description}\nKey Challenge: ${p.challenge}\nEngineered Solution: ${p.solution}${arch}${p.github ? `\nRepo: ${p.github}` : ''}`;
     },
   })),
 ];
@@ -185,7 +185,7 @@ export const CHAT_COMMANDS = {
     name: 'writing',
     description: 'Technical articles on Medium',
     execute: () => ({
-      text: `He writes technical architecture deep dives on Medium:\n${articles.map((a) => `• "${a.title}" (${a.readingTime}): ${a.summary}`).join('\n')}`,
+      text: `He writes technical architecture deep dives on Medium:\n${articles.map((a) => `• "${a.title}" (${a.date}, ${a.read} read)`).join('\n')}`,
       section: 'writing',
     }),
   },

@@ -1,22 +1,17 @@
 import { useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Activity,
   ArrowRight,
-  Blocks,
   Cpu,
   Database,
-  GitBranch,
-  Layers,
-  Lock,
   Radio,
   Server,
   ShieldCheck,
   Sparkles,
   Workflow,
-  Zap,
 } from 'lucide-react';
 import SectionHeading from '@/components/ui/SectionHeading';
+import Reveal from '@/components/ui/Reveal';
 import SpotlightCard from '@/components/ui/SpotlightCard';
 import { cn } from '@/lib/utils';
 
@@ -117,31 +112,24 @@ const BLUEPRINTS = [
 ];
 
 export default function Architecture() {
-  const reduce = useReducedMotion();
   const [activeBlueprint, setActiveBlueprint] = useState('streaming');
   const currentBlueprint = BLUEPRINTS.find((b) => b.id === activeBlueprint) || BLUEPRINTS[0];
 
   return (
     <section id="architecture" className="section">
       <SectionHeading
-        eyebrow="04 — Architecture & Engineering"
+        eyebrow="04 — Architecture"
         title="Engineering scalable, reliable systems."
       >
         A deep dive into the architectural principles, data pipelines, and design patterns I use to deliver production-grade software.
       </SectionHeading>
 
       {/* ── Architecture Pillars Grid ── */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-(--card-gap) sm:grid-cols-2 lg:grid-cols-3">
         {PILLARS.map((p, idx) => {
           const Icon = p.icon;
           return (
-            <motion.div
-              key={p.id}
-              initial={reduce ? false : { opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-40px' }}
-              transition={{ duration: 0.5, delay: idx * 0.06 }}
-            >
+            <Reveal key={p.id} delay={(idx % 3) * 0.06}>
               <SpotlightCard className="flex h-full flex-col justify-between p-6">
                 <div>
                   <div className="flex items-center justify-between">
@@ -168,13 +156,13 @@ export default function Architecture() {
                   </div>
                 </div>
               </SpotlightCard>
-            </motion.div>
+            </Reveal>
           );
         })}
       </div>
 
       {/* ── Interactive Architecture Blueprint Visualizer ── */}
-      <div className="glass mt-10 overflow-hidden rounded-3xl border border-line/10 p-6 md:p-8">
+      <div className="glass mt-(--card-gap) overflow-hidden rounded-3xl p-5 sm:p-6 md:p-8">
         <div className="flex flex-col gap-4 border-b border-line/10 pb-6 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-accent">
@@ -226,7 +214,7 @@ export default function Architecture() {
             </div>
 
             {/* Stepper Flow Cards */}
-            <div className="mt-6 grid gap-4 md:grid-cols-4">
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {currentBlueprint.steps.map((s, i) => (
                 <div
                   key={s.name}
@@ -234,7 +222,7 @@ export default function Architecture() {
                 >
                   {/* Step Connector Indicator */}
                   {i < currentBlueprint.steps.length - 1 && (
-                    <div className="pointer-events-none absolute -right-3 top-1/2 z-10 hidden -translate-y-1/2 md:block">
+                    <div className="pointer-events-none absolute -right-3 top-1/2 z-10 hidden -translate-y-1/2 lg:block">
                       <div className="grid h-6 w-6 place-items-center rounded-full border border-line/20 bg-background text-accent">
                         <ArrowRight size={12} />
                       </div>

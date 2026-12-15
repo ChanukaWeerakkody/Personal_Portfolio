@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useSpring } from 'framer-motion';
 
 // Only fine pointers get the custom cursor; touch devices keep the native behaviour.
 export default function CustomCursor() {
@@ -9,86 +8,55 @@ export default function CustomCursor() {
 
 const INTERACTIVE = 'a, button, input, textarea, select, label, [role="button"], .cursor-pointer';
 
+/** Dot plus trailing ring. Moves with transforms only, and its loop stops once the ring catches up. */
 function Cursor() {
-  const [isHovering, setIsHovering] = useState(false);
-  const [isMouseDown, setIsMouseDown] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
-  const visibleRef = useRef(false);
-
-  // Smooth & zero-lag cursor physics using Motion Values
-  const springConfig = { damping: 25, stiffness: 400, mass: 0.1 };
-  const cursorX = useSpring(-100, springConfig);
-  const cursorY = useSpring(-100, springConfig);
+  const dot = useRef(null);
+  const ring = useRef(null);
 
   useEffect(() => {
-    const handleMouseMove = (e) => {
-      cursorX.set(e.clientX);
-      cursorY.set(e.clientY);
-      if (!visibleRef.current) { visibleRef.current = true; setIsVisible(true); }
+    const els = [dot.current, ring.current];
+    const flag = (name, on) => els.forEach((el) => el.toggleAttribute(name, on));
+    let x = 0; let y = 0; let rx = 0; let ry = 0; let frame = 0; let last = 0; let visible = false;
+
+    const tick = (t) => {
+      const k = 1 - Math.exp(-Math.min(0.05, (t - last) / 1000) * 28);
+      last = t;
+      rx += (x - rx) * k; ry += (y - ry) * k;
+      dot.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      ring.current.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+      frame = Math.abs(x - rx) + Math.abs(y - ry) > 0.1 ? requestAnimationFrame(tick) : 0;
     };
-
-    const handleMouseOver = (e) => {
-      // Selector match only: getComputedStyle on every mouseover forces style recalculation.
-      setIsHovering(!!e.target.closest?.(INTERACTIVE));
+    const onMove = (e) => {
+      x = e.clientX; y = e.clientY;
+      if (!visible) { visible = true; rx = x; ry = y; flag('data-visible', true); }
+      if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
     };
+    const onOver = (e) => flag('data-hover', !!e.target.closest?.(INTERACTIVE));
+    const onDown = () => flag('data-down', true);
+    const onUp = () => flag('data-down', false);
+    const onLeave = () => { visible = false; flag('data-visible', false); };
 
-    const handleMouseDown = () => setIsMouseDown(true);
-    const handleMouseUp = () => setIsMouseDown(false);
-    const handleMouseLeave = () => { visibleRef.current = false; setIsVisible(false); };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseover', handleMouseOver);
-    window.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('mouseup', handleMouseUp);
-    document.body.addEventListener('mouseleave', handleMouseLeave);
-
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerover', onOver, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointerup', onUp, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
     document.body.style.cursor = 'none';
-
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseover', handleMouseOver);
-      window.removeEventListener('mousedown', handleMouseDown);
-      window.removeEventListener('mouseup', handleMouseUp);
-      document.body.removeEventListener('mouseleave', handleMouseLeave);
-      document.body.style.cursor = 'auto';
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerover', onOver);
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      document.body.style.cursor = '';
     };
-  }, [cursorX, cursorY]);
+  }, []);
 
   return (
     <>
-      <motion.div
-        className="fixed top-0 left-0 w-2.5 h-2.5 bg-[rgb(var(--accent))] rounded-full pointer-events-none z-[9999] shadow-[0_0_10px_rgb(var(--accent))]"
-        style={{
-          x: cursorX,
-          y: cursorY,
-          translateX: '-50%',
-          translateY: '-50%',
-          opacity: isVisible ? 1 : 0,
-        }}
-        animate={{
-          scale: isMouseDown ? 0.5 : isHovering ? 0 : 1,
-        }}
-        transition={{ duration: 0.15 }}
-      />
-
-      <motion.div
-        className="fixed top-0 left-0 rounded-full pointer-events-none z-[9998] border border-[rgb(var(--accent)/0.4)] backdrop-blur-[1px] bg-[rgb(var(--accent)/0.05)]"
-        style={{
-          x: cursorX,
-          y: cursorY,
-          translateX: '-50%',
-          translateY: '-50%',
-          opacity: isVisible ? 1 : 0,
-        }}
-        animate={{
-          width: isHovering ? 48 : 32,
-          height: isHovering ? 48 : 32,
-          scale: isMouseDown ? 0.85 : 1,
-          borderColor: isHovering ? 'rgb(var(--accent))' : 'rgb(var(--accent) / 0.4)',
-          backgroundColor: isHovering ? 'rgb(var(--accent) / 0.15)' : 'rgb(var(--accent) / 0.03)',
-        }}
-        transition={{ type: 'spring', damping: 20, stiffness: 300, mass: 0.2 }}
-      />
+      <div ref={dot} aria-hidden className="cursor cursor-dot"><i /></div>
+      <div ref={ring} aria-hidden className="cursor cursor-ring"><i /></div>
     </>
   );
 }

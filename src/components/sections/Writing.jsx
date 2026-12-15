@@ -164,15 +164,6 @@ function Preview({ article: a, index, total, latest, activeTag, onTag, reduce })
           ? '[background-image:linear-gradient(rgb(255_255_255/.04)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/.04)_1px,transparent_1px)]'
           : '[background-image:linear-gradient(rgb(0_0_0/.04)_1px,transparent_1px),linear-gradient(90deg,rgb(0_0_0/.04)_1px,transparent_1px)]',
       )} />
-      {!reduce && (
-        <motion.span
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-transparent via-accent/[0.07] to-transparent"
-          initial={{ y: -120 }}
-          animate={{ y: 720 }}
-          transition={{ duration: 7, repeat: Infinity, ease: 'linear' }}
-        />
-      )}
       {CORNERS.map((c) => (
         <span key={c} aria-hidden className={cn('pointer-events-none absolute h-4 w-4 border-accent/60', c)} />
       ))}
@@ -203,7 +194,7 @@ function Preview({ article: a, index, total, latest, activeTag, onTag, reduce })
           </motion.span>
 
           <motion.div variants={rise} className="relative flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-muted">
-            <span className={cn('rounded-full border px-2.5 py-1 backdrop-blur', isDark ? 'border-white/10 bg-white/5' : 'border-foreground/10 bg-background/50')}>
+            <span className={cn('rounded-full border px-2.5 py-1', isDark ? 'border-white/10 bg-white/5' : 'border-foreground/10 bg-background/50')}>
               Issue {pad(index + 1)} / {pad(total)}
             </span>
             {latest && (
@@ -319,13 +310,11 @@ function IndexRow({ article: a, index, active, playing, onActivate, onAdvance, r
         {/* autoplay progress / static underline */}
         {active && (
           playing ? (
-            <motion.span
+            <span
               key="run"
               aria-hidden
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: AUTOPLAY_SECONDS, ease: 'linear' }}
-              onAnimationComplete={onAdvance}
+              style={{ animation: `fill-x ${AUTOPLAY_SECONDS}s linear both` }}
+              onAnimationEnd={onAdvance}
               className="absolute inset-x-4 bottom-0 h-px origin-left bg-accent"
             />
           ) : (
@@ -370,7 +359,7 @@ export default function Writing() {
 
       {/* ── Channels (topic filter) ── */}
       {TOPICS.length > 0 && (
-        <div className="glass mb-8 flex flex-wrap items-center gap-1.5 rounded-2xl p-2.5" role="group" aria-label="Filter articles by topic">
+        <div className="glass mb-6 flex flex-wrap items-center gap-1.5 rounded-2xl p-2.5" role="group" aria-label="Filter articles by topic">
           <button
             type="button"
             onClick={() => setTag(null)}
@@ -395,7 +384,7 @@ export default function Writing() {
       {/* ── Reader ── */}
       {shown.length > 0 ? (
         <div
-          className="grid items-start gap-6 lg:grid-cols-12"
+          className="grid items-start gap-(--card-gap) lg:grid-cols-12"
           onPointerEnter={(e) => e.pointerType === 'mouse' && setHovering(true)}
           onPointerLeave={() => setHovering(false)}
           onFocus={() => setFocusIn(true)}
@@ -445,7 +434,7 @@ export default function Writing() {
         </div>
       )}
 
-      {/* ── Medium CTA with orbiting border ── */}
+      {/* ── Medium CTA with spotlight border ── */}
       <motion.a
         href={profile.medium}
         target="_blank"
@@ -454,16 +443,9 @@ export default function Writing() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: '-40px' }}
         transition={{ duration: 0.5, ease: EASE }}
-        className="group relative mt-8 block overflow-hidden rounded-3xl p-px outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="group mt-(--card-gap) block rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <span aria-hidden className="absolute inset-0 bg-line/10" />
-        {!reduce && (
-          <span
-            aria-hidden
-            className="absolute -inset-[150%] animate-[spin_7s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0_70%,rgb(var(--accent))_100%)] opacity-60 transition-opacity duration-500 group-hover:opacity-100"
-          />
-        )}
-        <span className="glass relative flex flex-col gap-4 rounded-[23px] bg-background p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
+        <span className="glass spot flex flex-col gap-4 rounded-3xl p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
           <span>
             <span className="block font-mono text-[11px] uppercase tracking-widest text-accent">Medium</span>
             <span className="mt-1 block text-lg font-semibold md:text-xl">Read everything I've published</span>

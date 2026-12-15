@@ -22,7 +22,7 @@ export default function About() {
   return (
     <section id="about" className="section">
       <SectionHeading eyebrow="01 — About" title="How I build backend systems." />
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,380px)_1fr]">
+      <div className="grid items-start gap-8 lg:gap-10 lg:grid-cols-[minmax(0,380px)_1fr]">
         <Reveal className="lg:sticky lg:top-24">
           <SystemTopology location={profile.location} highlight={highlight} />
         </Reveal>
@@ -30,14 +30,14 @@ export default function About() {
         <div className="min-w-0">
           <Reveal delay={0.05}>
             <p className="max-w-2xl text-lg leading-relaxed text-muted">
-              Most of what I ship follows the blueprint on the left. Requests come in through a hardened gateway, identity is checked once,
+              Most of what I ship follows the blueprint shown here. Requests come in through a hardened gateway, identity is checked once,
               domain services stay small and well layered, and anything that happens asynchronously goes through{' '}
               <span className="font-medium text-foreground">Apache Kafka</span> to real-time clients and the right data store.
-              Point at a principle below to see where it sits in the diagram.
+              Point at a principle below to see where it sits.
             </p>
           </Reveal>
 
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2" onMouseLeave={() => setHighlight(null)}>
+          <ul className="mt-8 grid gap-(--card-gap) sm:grid-cols-2" onMouseLeave={() => setHighlight(null)}>
             {pillars.map((p, i) => (
               <Reveal key={p.title} delay={0.08 * i} as="li">
                 <SpotlightCard
@@ -57,7 +57,7 @@ export default function About() {
             ))}
           </ul>
 
-          <dl className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <dl className="mt-8 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
             {stats.map((s) => (
               <div key={s.label} className="border-l border-line/10 pl-4">
                 <dt className="sr-only">{s.label}</dt>
